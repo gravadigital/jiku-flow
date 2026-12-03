@@ -86,6 +86,9 @@ Anything bigger is `/jflow-spec {id}` + `/jflow-build {id}`.
 9. **Leave the machine as you found it** - `jflow.py run-start {id}` at the start; before the final
    message — also when you stop — stop every background task you started and run `jflow.py run-end
    {id}`, as `/jflow-build` Rule 10 says
+10. **Only this repository; notes for whoever deploys** - Never change another repository: what the
+    change needs from outside goes to `before-merge-{id}.md` and the MR, and what an existing
+    installation must do to `CHANGELOG.md`, as `/jflow-build` Rules 11 and 12 say
 
 ## Execution
 
@@ -225,7 +228,8 @@ Also verify that the change modifies nothing documented.
 ### Step 5: Close
 
 Push the branch if there is a remote. Write the MR/PR description, in English, to `mr-{id}-{slug}.md`
-in the working folder (`jflow.py workdir`): what changed and why (the bug, with its ID), the evidence table from
+in the working folder (`jflow.py workdir`): first what must happen outside this repository before
+merging (`before-merge-{id}.md`), if anything; then what changed and why (the bug, with its ID), the evidence table from
 Step 3, what was corrected on the way (`corrected-{id}.md`), the verifier's verdict, and what was
 recorded out of scope (`jflow.py out-of-scope {id} --list`). Write the Jiku comment in the product language (business terms: what was
 wrong, what the product does now) and send it:

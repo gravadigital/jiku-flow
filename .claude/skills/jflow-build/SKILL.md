@@ -173,6 +173,19 @@ contracts, security, observability, monitoring, Make, git, guides.
     containers this repository's run created. For each container it lists as «NOT OURS?», look at the
     repository's test scripts: remove it if the run's tests created it, otherwise pass it to
     `run-end --not-ours`. Never stop or remove what belongs to another project
+11. **Only this repository** - Never change another repository (a library, a service of another
+    repo, a deploy repository), not even through a subagent. What the requirement needs from outside —
+    a new version of another component, a change in another repository, configuration of an external
+    system — is written to `$(jflow.py workdir)/before-merge-{id}.md` (English, one line each: what,
+    where, who does it), and `mr-text` puts it first under «Before merging». If no criterion can be met
+    until it exists, it is a large gap (Rule 2, category 3): ask, with «Leave it as a separate
+    incidencia and continue» among the options
+12. **Notes for whoever deploys** - When the requirement asks something of an existing installation (a
+    new or renamed variable, configuration of the identity provider or another external system, a new
+    version of another component, a manual step), add it to `CHANGELOG.md`, in the product language,
+    under «Notes for existing installations» («Notas para instalaciones existentes») of the unreleased
+    section, citing `(#{id})`: `/jflow-release` carries it to the version. `def-check --requirement`
+    reminds you (R5) when the branch adds variables or changes images
 
 ## Execution
 
@@ -414,6 +427,8 @@ Apply the specification to the definition as soon as the corresponding code exis
   and build what they need (the role's claims in the fake issuer, the replacement of the integration,
   the test client of the new interface). A row of `testing.md` that no longer describes how its entry
   is tested is corrected.
+- **Notes for existing installations** (Rule 12) in `CHANGELOG.md`, and what must exist outside this
+  repository before merging (Rule 11) in `before-merge-{id}.md`.
 - **Guides**: `AGENTS.md` (English) for new commands, stack changes or a better canonical example;
   `README.md` for a new surface, URL, command or local setup step; the operations guide (`docs/operacion.md`
   in Spanish, `docs/operations.md` otherwise) for a new service, background process, integration or
@@ -535,7 +550,8 @@ python3 .claude/scripts/jflow.py mr-text {id} --verdict $(python3 .claude/script
 Write the Jiku comment in the product language, in business terms — what the product does now, each criterion met (by its
 text, never by test names), what was decided in the implementation, what was fixed on the way (each
 security problem fixed on the way named as such: what it exposed and that it no longer does), what was
-left as a separate incidencia, that it was verified and in which round, and the branch — to a file in the
+left as a separate incidencia, what must happen outside this repository before merging, that it was
+verified and in which round, and the branch — to a file in the
 working folder, and send it:
 
 ```bash
@@ -562,6 +578,7 @@ What the product does now: {2-4 lines}
 {{If it asked something and wrote it to the specification: "Added to the specification while implementing: {short list}."}}
 {{If it recorded something that needs the user: "Needs your definition, recorded: #{n} {title}; …"}}
 {{If run-end left something: "Left running: {what and why}."}}
+{{If before-merge-{id}.md lists something: "Before merging: {list}."}}
 
 ### Next step
 Open the MR from `{branch}` to `dev` (text: `{path of mr-{id}.md}`), review it, try it and merge it.

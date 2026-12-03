@@ -473,6 +473,37 @@ def scripts_clean_clone_and_moved_paths():
 
 
 @test
+def scripts_deploy_notes():
+    """R5 reminds the note for whoever deploys; the release carries «Notas para instalaciones existentes»;
+    mr-text puts «Before merging» first."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero", language="es")
+        jflow(ws, "init-project", "--project-id", "1", "--instance", "dev", "--dry-run-jiku", "--language", "es")
+        jflow(ws, "def-base")
+        (ws / ".env.example").write_text("A=1\n", encoding="utf-8")
+        (ws / "CHANGELOG.md").write_text("# Changelog\n\n## [Sin publicar]\n", encoding="utf-8")
+        sh("git branch -m dev", ws)
+        commit(ws, "base")
+        jflow(ws, "branch", "8", "tz")
+        (ws / ".env.example").write_text("A=1\nJIKU_TIME_ZONE=America/Argentina/Buenos_Aires\n", encoding="utf-8")
+        commit(ws, "feat: team time zone (#8)")
+        out = jflow(ws, "def-check", "--requirement", "8", ok=(0, 1)).stdout
+        check("[R5]" in out and "JIKU_TIME_ZONE" in out, f"no R5 reminder:\n{out}")
+        (ws / "CHANGELOG.md").write_text("# Changelog\n\n## [Sin publicar]\n\n### Notas para instalaciones existentes\n\n"
+                                         "- Definir `JIKU_TIME_ZONE` (#8)\n", encoding="utf-8")
+        out = jflow(ws, "def-check", "--requirement", "8", ok=(0, 1)).stdout
+        check("[R5]" not in out, f"R5 with the note written:\n{out}")
+        sec = probe(ws, "from jflowlib import workflow as W; print(W.changelog(repo, '1.1.0', "
+                        "[{'id': 8, 'title': 'Zona horaria', 'type': 'funcionalidad'}], write=False))")
+        check("### Notas para instalaciones existentes" in sec and "JIKU_TIME_ZONE" in sec, f"release section:\n{sec}")
+        tmp = Path(probe(ws, "print(repo.tmp)"))
+        (tmp / "before-merge-8.md").write_text("- Publish the callout image 1.1.0 (other repository)\n", encoding="utf-8")
+        text = probe(ws, "from jflowlib import spec as S, workflow as W; print(W.mr_text(repo, S.Spec(8, {'scope': 'x'}), "
+                         "'feat/8-tz')[1])")
+        check(text.index("### Before merging") < text.index("### Evidence"), f"Before merging is not first:\n{text}")
+
+
+@test
 def scripts_lang():
     """lang tells the skill the product language before any user text, and that templates are not copied."""
     with tempfile.TemporaryDirectory() as t:

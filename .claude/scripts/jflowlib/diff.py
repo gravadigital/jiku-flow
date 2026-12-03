@@ -286,4 +286,30 @@ def requirement_check(repo, defn, id_):
                 notes.append(f"[R4] {rel} names {_op_key(op)}, which this branch changed: check the flow still "
                              "describes it")
                 break
+    # R5: what whoever deploys must do (a new variable, another image version) has its note in the CHANGELOG
+    ops = []
+    env_old = repo.git("show", f"{base}:.env.example", check=False)
+    env_new = (repo.root / ".env.example").read_text(encoding="utf-8") if (repo.root / ".env.example").exists() else ""
+    var = re.compile(r"^\s*#?\s*([A-Z][A-Z0-9_]+)=", re.M)
+    new_vars = sorted(set(var.findall(env_new)) - set(var.findall(env_old)))
+    if new_vars:
+        ops.append("new variables in .env.example: " + ", ".join(new_vars[:8]))
+    for f in sorted(changed):
+        if re.search(r"(^|/)(docker-)?compose[^/]*\.ya?ml$", f):
+            d = repo.git("diff", f"{base}...HEAD", "--", f, check=False)
+            imgs = sorted({l[1:].strip() for l in d.splitlines() if re.match(r"^\+\s*image:", l)})
+            if imgs:
+                ops.append(f"images changed in {f}: " + ", ".join(imgs[:4]))
+    if ops:
+        from .lang import say
+        cl = (repo.root / "CHANGELOG.md").read_text(encoding="utf-8") if (repo.root / "CHANGELOG.md").exists() else ""
+        um = re.search(r"^## \[(?:Sin publicar|Unreleased)\][^\n]*\n(.*?)(?=^## |\Z)", cl, re.M | re.S | re.I)
+        unreleased = um.group(1) if um else ""
+        heads = (say("Notes for existing installations", "en"), say("Notes for existing installations", "es"))
+        nm = re.search(r"^### (?:" + "|".join(map(re.escape, heads)) + r")\s*\n(.*?)(?=^### |\Z)", unreleased, re.M | re.S)
+        from .md import cited_ids
+        if not nm or int(id_) not in cited_ids(nm.group(1)):
+            notes.append(f"[R5] {'; '.join(ops)}: if whoever deploys must do something, add it under «"
+                         f"{say('Notes for existing installations', repo.language)}» of [Unreleased] in CHANGELOG.md, "
+                         f"citing {tag}")
     return obs, notes

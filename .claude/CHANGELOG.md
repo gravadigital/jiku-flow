@@ -9,6 +9,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Build and fix never change another repository.** What a requirement needs from outside goes first
+  in the MR, under «Before merging», and in the Jiku comment; if nothing can be met without it, it is
+  asked.
+- **Notes for existing installations.** What a requirement asks of whoever deploys (a new variable,
+  configuration of the identity provider, another component's version) goes under its own heading of
+  the unreleased CHANGELOG section; `def-check --requirement` reminds it (R5) and `/jflow-release`
+  carries it to the version and to its final message.
 - **Two modes for running the product**: `make up` uses the identity provider and external systems of
   `.env`; the fake issuer and the fakes live only in the `test` profile that `make test-e2e` brings up.
   The minimum adds a healthcheck per service, `make up` waiting for them and host ports from `.env`;

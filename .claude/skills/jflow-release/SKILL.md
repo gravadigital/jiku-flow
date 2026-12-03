@@ -127,8 +127,9 @@ python3 .claude/scripts/jflow.py changelog {version}            # --known-issues
 
 It adds the section below `[Unreleased]` (`[Sin publicar]` in Spanish), with its headings in the
 product language, moves there the entries written by hand under `[Unreleased]` that cite a released
-requirement, and writes the rest from the Jiku titles (without the plan order). Review it and adjust
-wording only, in the product language. Commit on `dev`: `chore: release {version}`.
+requirement — also the «Notes for existing installations» («Notas para instalaciones existentes»),
+first in the section —, and writes the rest from the Jiku titles (without the plan order). Review it and
+adjust wording only, in the product language. Commit on `dev`: `chore: release {version}`.
 
 ---
 
@@ -168,6 +169,7 @@ The comment in the product language («Incluido en la versión {version}.» in S
 
 Tag `v{version}` on `main` {{pushed / waiting for the MR}}. {n} requirements: #{…}.
 CHANGELOG updated. The states in Jiku did not change: they move to Revisión after the deploy.
+{{If the section has notes for existing installations: "Before deploying it: {the notes, one line each}."}}
 ```
 
 ## Output

@@ -28,6 +28,10 @@ writes.
   when continuing would do damage (`BEHIND`, `DIRTY`), and aborts on a `cancelado` requirement.
   `/jflow-build` and `/jflow-fix` accept the base recorded with `jflow.py base set` as their starting
   branch, and on another branch ask once whether to keep it as the base.
+- **Only this repository.** `/jflow-build` and `/jflow-fix` never change another repository: what the work
+  needs from outside goes first in the MR («Before merging») and in the Jiku comment; what an existing
+  installation must do goes under «Notes for existing installations» in the CHANGELOG, and the release
+  carries it.
 - **Questions only where the user decides.** `/jflow-spec`, `/jflow-build` and `/jflow-fix` ask only
   what needs a choice between alternatives a person cares about, and every question also offers
   «Leave it as a separate incidencia and continue»: the point is recorded in Jiku at once with its

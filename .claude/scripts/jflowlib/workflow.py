@@ -238,6 +238,11 @@ def mr_text(repo, spec, branch, evidence_path=None, verdict_path=None, title=Non
     title = title or spec.meta.get("title") or ""
     parts = [f"## #{spec.id} — {title}", "",
              f"Jiku requirement **#{spec.id}** ({spec.meta.get('type') or '—'}). Branch `{branch}` → `{dev}`.", ""]
+    before = repo.tmp / f"before-merge-{spec.id}.md"
+    if before.exists() and before.read_text(encoding="utf-8").strip():
+        parts += ["### Before merging", "",
+                  "This change needs what follows outside this repository first; merging before it is done "
+                  "breaks whoever deploys `dev`:", "", before.read_text(encoding="utf-8").strip(), ""]
     if spec.scope:
         parts += ["### Scope", "", re.sub(r"^## ", "#### ", spec.scope, flags=re.M), ""]
     ev = evidence_path.read_text(encoding="utf-8").strip() if evidence_path and evidence_path.exists() else ""
@@ -359,7 +364,7 @@ def changelog(repo, version, reqs, write=True, known=()):
         nxt = re.search(r"^## ", current[um.end():], re.M)
         end = um.end() + nxt.start() if nxt else len(current)
         head, unreleased, tail = current[:um.end()], current[um.end():end], current[end:]
-    moved, kept, sub = {"Added": [], "Changed": [], "Fixed": []}, [], None
+    moved, kept, sub = {"Notes for existing installations": [], "Added": [], "Changed": [], "Fixed": []}, [], None
     for block in re.split(r"(?m)^(?=- |### )", unreleased):
         if block.startswith("### "):
             sub = canon(block[4:].strip().split("\n")[0])
