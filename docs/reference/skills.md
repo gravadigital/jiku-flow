@@ -15,7 +15,7 @@ writes.
 | [`/jflow-fix`](#jflow-fix) | `{id} {what}` | Autonomous | Code and tests; branch `fix/{id}-{slug}` | A task; Desarrollo; closing comment; what needs the user, one incidencia per subject |
 | [`/jflow-status`](#jflow-status) | — | Read-only | Nothing | Nothing |
 | [`/jflow-release`](#jflow-release) | — | One confirmation | `CHANGELOG.md` on `dev`; merge to `main`, tag | A comment on every released requirement; an incidencia if the regression fails |
-| [`/jflow-framework-update`](#jflow-framework-update) | — | Asks only about local changes | `.claude/` (not committed) | Nothing |
+| [`/jflow-framework-update`](#jflow-framework-update) | — | Asks only about local changes | `.claude/` updated, verified and committed (not pushed) | Nothing |
 
 ## Common rules
 
@@ -289,10 +289,11 @@ Updates jiku flow in the repository to the latest version (or a given one), thro
 `.claude/scripts/framework-update.sh`: compare versions, summarize the CHANGELOG, detect local
 changes, back up `.claude/` to the system's temp folder, install with the new version's `jflow.py`,
 run the script migrations, then the agent migrations listed in `.claude/agent-migrations-pending.md`,
-verify and clean up. For every `MODIFIED` or `CLASH` file it asks: take the new version (yours saved
+verify everything and commit. For every `MODIFIED` or `CLASH` file it asks: take the new version (yours saved
 as `.bkp`), keep yours (the new one saved as `.new`), show the diff, or cancel. Only files in
 `.claude/.jflow-manifest`, jiku flow's entries in `settings.json` and its block in `.claude/CLAUDE.md`
-change. Nothing is committed: the user reviews and commits (`chore: update jiku flow to {version}`).
+change. Once `verify` is clean (manifest files in place, scripts parse, hooks exist) it commits only
+`.claude/` (`chore: update jiku flow to {version}`) and never pushes; with a problem it does not commit.
 
 To install jiku flow in a repository that does not have it, use `install.sh` (see the
 [README](../../README.md)).

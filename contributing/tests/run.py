@@ -637,6 +637,10 @@ def update_respects_local_changes():
             s = json.loads((r / ".claude" / "settings.json").read_text())
             s["permissions"]["allow"] = [a for a in s["permissions"]["allow"] if a != "WebSearch"] + ["Bash(docker:*)"]
             (r / ".claude" / "settings.json").write_text(json.dumps(s, indent=2))
+            # a longer framework-update.sh: `update` overwrites the script that is running
+            fu = r / ".claude" / "scripts" / "framework-update.sh"
+            lines = fu.read_text().split("\n")
+            fu.write_text("\n".join(lines[:1] + ["# padding line"] * 40 + lines[1:]))
         remote(t, "1.1.0", v11)
         env = {"JFLOW_REPO_URL": str(rem), "TMPDIR": str(t / "tmp")}
         (t / "tmp").mkdir()
@@ -644,9 +648,18 @@ def update_respects_local_changes():
         sh(f"bash {u} fetch-remote", p, env)
         d = sh(f"bash {u} detect-changes", p, env).stdout
         check("MODIFIED: 2" in d and "REMOVE: 1" in d, f"detect-changes:\n{d}")
-        sh(f"bash {u} update --keep specs/jiku.md", p, env)
+        sh("git -c user.email=t@t -c user.name=t commit -q --allow-empty -m base", p)
+        check("CLAUDE_DIRTY" in sh(f"bash {u} check-clean", p, env).stdout, "check-clean missed the local changes")
+        r = sh(f"bash {u} update --keep specs/jiku.md", p, env, ok=None)
+        check(r.returncode == 0, f"update failed when it overwrote its own script:\n{r.stderr[-600:]}")
         sh(f"bash {u} migrate", p, env)
-        sh(f"bash {u} verify", p, env)
+        v = sh(f"bash {u} verify", p, env).stdout
+        check("installation verified" in v, f"verify-install did not pass:\n{v}")
+        sh(f"bash {u} commit 1.0.0", p, dict(env, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                                               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t"))
+        log = sh("git log -1 --format=%s%n%b", p).stdout
+        check("chore: update jiku flow to 1.1.0" in log and "From 1.0.0." in log, f"commit:\n{log}")
+        check(not sh("git status --porcelain -- .claude", p).stdout.strip(), ".claude/ left uncommitted")
         check((c / ".jflow-version").read_text().strip() == "1.1.0", ".jflow-version not moved")
         check("new in 1.1" in (c / "skills" / "jflow-status" / "SKILL.md").read_text(), "not updated")
         check(not (c / "specs" / "functional-analysis.md").exists(), "dropped file not removed")

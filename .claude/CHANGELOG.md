@@ -7,6 +7,18 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **`/jflow-framework-update` verifies everything and commits the update** (only `.claude/`, never
+  pushed): every file of the manifest in place and as shipped, the scripts parse and load, the hooks of
+  `settings.json` exist (`jflow.py verify-install`). It asks first when `.claude/` has uncommitted changes,
+  and does not commit when something fails.
+
+### Fixed
+
+- **The update no longer ends in a syntax error** when `framework-update.sh update` replaces the script
+  that is running (it stopped the steps after it).
+
 ## [1.1.1] - 2026-12-03
 
 ### Fixed

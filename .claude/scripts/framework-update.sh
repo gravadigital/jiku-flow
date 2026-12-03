@@ -119,6 +119,10 @@ verify_update() {
         log_error "settings.json is not valid JSON"
         errors=$((errors + 1))
     fi
+    # every file of the manifest in place, the scripts load and parse, the hooks of settings.json exist
+    if ! python3 .claude/scripts/jflow.py verify-install; then
+        errors=$((errors + 1))
+    fi
     if [ $errors -eq 0 ]; then log_success "Verified"; return 0; fi
     log_warning "Verified with $errors problem(s)"
     return 1
@@ -159,6 +163,23 @@ main() {
             python3 "$TMP_DIR/.claude/scripts/jflow.py" --root . install --keep "$@"
             log_success "Updated to $(get_remote_version)"
             ;;
+        "check-clean")
+            local dirty
+            dirty=$(git status --porcelain -- .claude 2>/dev/null || true)
+            if [ -n "$dirty" ]; then echo "CLAUDE_DIRTY"; echo "$dirty"; else echo "CLAUDE_CLEAN"; fi
+            ;;
+        "commit")
+            local from=${2:-} to
+            to=$(get_local_version)
+            git add -A -- .claude
+            if git diff --cached --quiet -- .claude; then
+                log_info "Nothing to commit in .claude/"
+            else
+                git commit -q -m "chore: update jiku flow to $to" ${from:+-m "From $from."} -- .claude
+                log_success "Committed: $(git log -1 --format='%h %s')"
+                echo "COMMIT:$(git rev-parse --short HEAD)"
+            fi
+            ;;
         "migrate")
             bash .claude/scripts/migrate.sh
             ;;
@@ -184,13 +205,16 @@ Usage: $0 <command> [args]
   backup [version]         copy .claude/ to $BACKUP_DIR
   update [--keep f1 f2…]   update; the files listed keep your version (the new one as .new), the
                            other MODIFIED ones are replaced (yours as .bkp)
+  check-clean              whether .claude/ has uncommitted changes (before updating)
   migrate                  run the pending migrations
   verify [version]         check the result
   cleanup                  remove the download (backups are kept)
+  commit [previous]        commit .claude/ only: "chore: update jiku flow to {version}"
 EOF
             ;;
     esac
 }
 
-main "$@"
-exit $?
+# On one line: `update` overwrites this file while it runs, and bash reads each next line from the file
+# only when it gets there — a separate `exit` line would be read from the new file, at the old offset.
+{ main "$@"; exit $?; }

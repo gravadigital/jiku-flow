@@ -53,7 +53,8 @@ It does not deploy.
 Run it inside Claude Code, in the product repository. It updates to the latest release, or to the
 version you name (`/jflow-framework-update v1.2.0`):
 
-1. Downloads the version and compares it with the installed one (`.claude/.jflow-version`).
+1. Downloads the version and compares it with the installed one (`.claude/.jflow-version`). If
+   `.claude/` has uncommitted changes, it asks first whether to commit them apart.
 2. Summarizes what changes, from the CHANGELOG.
 3. Lists what the update would do. Only jiku flow's files change — the ones in
    `.claude/.jflow-manifest`, its entries in `settings.json` and its block in `.claude/CLAUDE.md`;
@@ -64,8 +65,11 @@ version you name (`/jflow-framework-update v1.2.0`):
 4. Backs up the current `.claude/` to the system's temp folder, and updates.
 5. Runs the migrations between the two versions: the mechanical ones by script, and the ones that need
    judgment by Claude.
-6. Verifies and reports. Nothing is committed: review `git status` and commit
-   (`chore: update jiku flow to X.Y.Z`).
+6. Verifies everything — every file of jiku flow in place and as shipped, the scripts parse and load,
+   the hooks of `settings.json` exist — and commits the update, only `.claude/`
+   (`chore: update jiku flow to X.Y.Z`); it never pushes. With a problem it does not commit: it reports
+   it, with the backup's path. It also lists what in `.claude/` is not jiku flow (your own, or a
+   previous framework's), without removing it.
 
 To install jiku flow in a repository that does not have it, use `install.sh`
 ([Install and set up](install.md)).

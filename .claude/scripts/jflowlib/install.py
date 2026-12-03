@@ -232,3 +232,43 @@ def run(src, dst, keep=(), dry=False):
                                            indent=1, sort_keys=True) + "\n", encoding="utf-8")
     notes += foreign(src, dst)
     return pl, notes
+
+
+# ---------- after an install ----------
+
+def verify(dst):
+    """Problems of an installed .claude/: [lines]. Every file of the manifest present and as shipped (a
+    file the user kept, with its `.new` next to it, is theirs), every shell script parses, the hooks of
+    settings.json exist, and every skill has its SKILL.md."""
+    import subprocess
+    out = []
+    man = read_manifest(dst)
+    if not man:
+        return [".jflow-manifest is missing: jiku flow is not installed here"]
+    for rel, sha in man.get("files", {}).items():
+        p = dst / rel
+        if not p.exists():
+            out.append(f"missing: .claude/{rel}")
+        elif _sha(p) != sha and not (dst / f"{rel}.new").exists():
+            out.append(f"different from the shipped one (and no {rel}.new): .claude/{rel}")
+    for p in sorted(dst.rglob("*.sh")):
+        if any(x in p.parts for x in SKIP_PARTS) or p.name.endswith((".bkp", ".new")):
+            continue
+        if f"{p.relative_to(dst).as_posix()}" not in man.get("files", {}):
+            continue
+        r = subprocess.run(["bash", "-n", str(p)], capture_output=True, text=True)
+        if r.returncode != 0:
+            out.append(f"does not parse: .claude/{p.relative_to(dst).as_posix()}: {r.stderr.strip()[:200]}")
+    sp = dst / "settings.json"
+    if sp.exists():
+        try:
+            for _, _, cmd in _hook_commands(json.loads(sp.read_text(encoding="utf-8"))):
+                first = cmd.split()[0] if cmd.split() else ""
+                if first.startswith(".claude/") and not (dst.parent / first).exists():
+                    out.append(f"a hook of settings.json does not exist: {first}")
+        except ValueError:
+            out.append("settings.json is not valid JSON")
+    for d in sorted((dst / "skills").glob("jflow-*")) if (dst / "skills").is_dir() else []:
+        if not (d / "SKILL.md").exists():
+            out.append(f"a skill without SKILL.md: .claude/skills/{d.name}")
+    return out

@@ -758,6 +758,16 @@ def c_install(a, repo):
 LANG_NAMES = {"es": "Spanish", "en": "English", "pt": "Portuguese", "fr": "French", "it": "Italian", "de": "German"}
 
 
+def c_verify_install(a, repo):
+    from jflowlib import install as I
+    problems = I.verify(repo.root / ".claude")
+    for x in problems:
+        print(f"PROBLEM: {x}")
+    print(f"{len(problems)} problems in the installation" if problems else
+          "installation verified: every file of the manifest in place, scripts parse, hooks exist")
+    return 1 if problems else 0
+
+
 def c_lang(a, repo):
     """The language a skill talks in, for its pre-loaded context: the model sees it before the English
     templates of the skill and does not copy them."""
@@ -899,6 +909,7 @@ def main(argv=None):
     s.add_argument("--dry", action="store_true", help="only show what would change")
     s.add_argument("--verbose", action="store_true", help="also list new and updated files")
 
+    cmd("verify-install", c_verify_install, "checks the installed .claude/: manifest files, scripts, hooks, skills")
     cmd("lang", c_lang, "the language a skill talks to the user in (for its pre-loaded context)")
     s = cmd("lang-terms", c_lang_terms, "the structural names of the documents people read, in English and Spanish")
     s.add_argument("--grep", help="only the names that contain this text")
