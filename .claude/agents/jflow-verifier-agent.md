@@ -50,15 +50,29 @@ make check
 python3 .claude/scripts/jflow.py coverage {id}          # or: coverage --ids A,B for a change
 python3 .claude/scripts/jflow.py evidence {id} --dry    # or: evidence --ids A,B
 python3 .claude/scripts/jflow.py spec diff {id}         # nothing pending (not for a change or an adoption)
-python3 .claude/scripts/jflow.py def-check
+python3 .claude/scripts/jflow.py def-check --requirement {id}   # plain def-check for an adoption
 ```
+
+`def-check --requirement` also lists, against the branch's base, what the work must carry (x-origin of
+the operations it changed, the end-to-end tests it added named in `testing.md`); its «to check by
+hand» lines (x-failure, flows) are yours to check.
+
+**A later round.** When the brief gives the previous round's commit, first run `make check S={service}`
+and the end-to-end tests only for the services that changed since then (`git diff --name-only
+{commit}..HEAD`), and confirm the previous findings are fixed. Any finding there: REJECTED, without the
+full run. APPROVED needs the full `make check` and every end-to-end level of the work run at the
+current HEAD, in this round.
 
 Run also the levels that close a requirement: `make up`, `make test-e2e`, `make down`, and
 `make test-perf` when a criterion proves an NFR by load. End with `make down` whatever happens (also
 when a level fails), unless the stack was already up when you started (`make ps` or `docker compose ps`
 first): leave it as you found it, and stop any background command you started.
 
-Any failure is a finding.
+Any failure is a finding — also an intermittent one. It is out of scope instead only when you
+reproduce it on the base branch — a copy of it outside the repository (`git archive {base} | tar -x -C
+{a new temp folder}`), the same command run there, the folder removed after —, and you put the command
+and its output in «Out of scope». A failure you attribute to the base without
+running it there is a finding.
 
 **1a. End to end, per entry** — read `_jflow/prd/architecture/testing.md`. The entries the work
 touches are the surfaces of its blocks and the services of its modules (for a change: the services it
@@ -204,6 +218,7 @@ Your final message is exactly this, and nothing else:
 ## Verification — #{id}
 
 **Verdict:** APPROVED | REJECTED
+**Verified at:** {the full commit of HEAD, `git rev-parse HEAD`, when you finished}
 
 | Check | Result |
 |---|---|

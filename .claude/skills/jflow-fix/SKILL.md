@@ -181,7 +181,7 @@ an agent should not repeat, add one line to the service's "Recurring errors".
 ```bash
 make check
 python3 .claude/scripts/jflow.py evidence --ids {IDs proven, comma-separated}
-python3 .claude/scripts/jflow.py def-check
+python3 .claude/scripts/jflow.py def-check --requirement {id}
 ```
 
 Then end to end, as `_jflow/prd/architecture/testing.md` says, for the entries the change touches (the
@@ -205,9 +205,16 @@ Branch: fix/{id}-{slug} (base: dev)
 Also verify that the change modifies nothing documented.
 ```
 
+- Wait for every subagent you launch before you end your turn (the verifier included): launch it in
+  the foreground, or keep working and collect its report before you finish; never schedule wake-ups to
+  wait for one.
 - Every round, approved or not, add its «Out of scope» items to the list you record at close.
+- **APPROVED** → save its verdict, as it came (with its «Verified at»), to
+  `$(python3 .claude/scripts/jflow.py workdir)/verdict-{id}.md`, for the MR text.
 - **REJECTED** → fix every finding, prove it again, and launch a new verifier with the previous
-  findings (a fix on the way rejected a second time is reverted and recorded in Jiku instead). Fix the cause, not the instance: when a finding names one place of a kind (a missing case, a list
+  findings (a fix on the way rejected a second time is reverted and recorded in Jiku instead). A **new** verifier every round — a new `Agent` call, never `SendMessage` to the previous one, whose
+  context is no longer clean —, run in the foreground: wait for its verdict before you go on. Pass it
+  the previous findings and the commit it verified («Previous round at {commit}: …»). Fix the cause, not the instance: when a finding names one place of a kind (a missing case, a list
   that misses an item), find every place of that kind with the method the verifier used, and fix them all.
   **Stop** when a finding survives three fixes, or after eight rounds: do not push nor comment
   as done; run `run-end` and report honestly what is still open.

@@ -9,6 +9,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The verifier no longer approves with a failure it did not reproduce on the base branch**, runs only
+  what changed in a rejected later round (the full run is still needed to approve), and each round is a
+  new verifier, never the previous one resumed.
 - **Fewer questions.** `/jflow-spec` asks only what is the user's — scope, business rules, who can do
   what, the effect on existing data, real choices of time, concurrency or user experience, and
   contradictions — and decides what engineering defaults, established standards or what is already
@@ -31,6 +34,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`jflow.py def-check --requirement {id}`** checks, before the verifier, what it rejected most often:
+  the `x-origin` of every operation the branch changed, the end-to-end tests it added named in
+  `testing.md`, and — to check by hand — failure conditions missing from `x-failure` and flows that
+  name a changed operation.
+- **A verdict says which commit it verified** («Verified at»), and `mr-text` warns when code changed
+  after it.
 - **Every skill knows from the start which language to talk in** (`jflow.py lang` in its pre-loaded
   context), and says every message, question and option in it instead of copying the English
   templates.

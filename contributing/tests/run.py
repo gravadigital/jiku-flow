@@ -249,6 +249,72 @@ def scripts_run_cleanup():
         check("as the run found it" in r.stdout, f"run-end with --not-ours is not clean:\n{r.stdout}")
 
 
+CONTRACT = """openapi: 3.1.0
+info:
+  title: api
+  version: 1.0.0
+paths:
+  /logins:
+    post:
+      operationId: login
+      x-requirements: [ACC-01]
+      x-origin: '{origin}'
+      responses:
+        '200':
+          description: ok
+"""
+
+
+@test
+def scripts_def_check_requirement():
+    """def-check --requirement: a new operation without x-origin '#id' and a new e2e test testing.md does not
+    name are observations; fixed, they are gone."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        jflow(ws, "init-project", "--project-id", "1", "--instance", "dev", "--dry-run-jiku")
+        jflow(ws, "def-base")
+        sh("git branch -m dev && git add -A && git -c user.email=t@t -c user.name=t commit -q -m base", ws)
+        jflow(ws, "branch", "9", "login")
+        api = ws / "_jflow" / "apis" / "api.openapi.yaml"
+        api.parent.mkdir(parents=True, exist_ok=True)
+        api.write_text(CONTRACT.format(origin="initial"), encoding="utf-8")
+        e2e = ws / "services" / "api" / "e2e" / "login.spec.ts"
+        e2e.parent.mkdir(parents=True)
+        e2e.write_text("test('[ACC-01] logs in', () => {})\n", encoding="utf-8")
+        sh("git add -A && git -c user.email=t@t -c user.name=t commit -q -m work", ws)
+        out = jflow(ws, "def-check", "--requirement", "9", ok=(0, 1)).stdout
+        check("[R1]" in out and "login is new" in out, f"no R1 for the new operation:\n{out}")
+        check("[R3] services/api/e2e/login.spec.ts" in out, f"no R3 for the new e2e test:\n{out}")
+        api.write_text(CONTRACT.format(origin="#9"), encoding="utf-8")
+        tm = ws / "_jflow" / "prd" / "architecture" / "testing.md"
+        tm.parent.mkdir(parents=True, exist_ok=True)
+        tm.write_text((tm.read_text(encoding="utf-8") if tm.exists() else "") + "\nLogin: `login.spec.ts`\n",
+                      encoding="utf-8")
+        out = jflow(ws, "def-check", "--requirement", "9", ok=(0, 1)).stdout
+        check("[R1]" not in out and "[R3]" not in out, f"R1/R3 still there after fixing:\n{out}")
+
+
+@test
+def scripts_verdict_staleness():
+    """The MR text warns when the verdict does not cover HEAD: no «Verified at», or code changed after it."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        sh("git add -A && git -c user.email=t@t -c user.name=t commit -q -m product", ws)
+        head = sh("git rev-parse HEAD", ws).stdout.strip()
+        probe = ("import sys; sys.path.insert(0, '.claude/scripts'); from jflowlib.repo import Repo; "
+                 "from jflowlib.workflow import verdict_staleness as v; print(repr(v(Repo('.'), sys.argv[1])))")
+        run = lambda text: sh([sys.executable, "-c", probe, text], ws, {"TMPDIR": t}).stdout.strip()
+        check(run(f"**Verified at:** {head}") == "None", "a verdict at HEAD is reported stale")
+        check("does not say" in run("**Verdict:** APPROVED"), "a verdict without «Verified at» is not flagged")
+        (ws / "docs").mkdir(exist_ok=True)
+        (ws / "docs" / "x.md").write_text("x", encoding="utf-8")
+        sh("git add -A && git -c user.email=t@t -c user.name=t commit -q -m docs", ws)
+        check(run(f"Verified at: {head}") == "None", "a docs-only commit after the verdict is reported stale")
+        (ws / "app.py").write_text("x", encoding="utf-8")
+        sh("git add -A && git -c user.email=t@t -c user.name=t commit -q -m code", ws)
+        check("app.py" in run(f"Verified at: {head}"), "a code commit after the verdict is not flagged")
+
+
 @test
 def scripts_lang():
     """lang tells the skill the product language before any user text, and that templates are not copied."""

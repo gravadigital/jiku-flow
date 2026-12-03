@@ -307,7 +307,9 @@ product: Make, Compose, CI, observability, monitoring, guides, .env.example, sec
 - **APPROVED** → save its verdict (the whole message) to
   `$(python3 .claude/scripts/jflow.py workdir)/verdict-{id}.md`, for the MR and the comment.
 - **REJECTED** → fix every finding, prove it again, and launch a new verifier with the previous
-  findings ("Findings of the previous round: …"). Fix the cause, not the instance: when a finding names one place of a kind (a missing case, a list
+  findings ("Findings of the previous round: …"). A **new** verifier every round — a new `Agent` call, never `SendMessage` to the previous one, whose
+  context is no longer clean —, run in the foreground: wait for its verdict before you go on. Pass it
+  the previous findings and the commit it verified («Previous round at {commit}: …»). Fix the cause, not the instance: when a finding names one place of a kind (a missing case, a list
   that misses an item), find every place of that kind with the method the verifier used, and fix them all.
   **Stop** when a finding survives three fixes, or after eight rounds: do not comment in Jiku as done;
   report honestly what is still open.

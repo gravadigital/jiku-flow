@@ -206,6 +206,28 @@ def start_branch(repo, id_, slug, kind="feat", from_=None):
 
 # ---------- MR/PR text ----------
 
+def verdict_staleness(repo, verdict):
+    """Why the verifier's verdict does not cover the current HEAD, or None. The verdict says the commit
+    it verified («Verified at: …»); later commits that touch only the docs of the close are fine."""
+    m = re.search(r"Verified at:\*{0,2}\s*`?([0-9a-f]{7,40})", verdict)
+    if not m:
+        return "the verdict does not say which commit it verified («Verified at»): it may not be the verifier's own message"
+    at = m.group(1)
+    head = repo.git("rev-parse", "HEAD", check=False)
+    if head.startswith(at):
+        return None
+    if subprocess.run(["git", "cat-file", "-e", f"{at}^{{commit}}"], cwd=repo.root,
+                      capture_output=True).returncode != 0:
+        return f"the verdict names commit {at[:12]}, which this repository does not have"
+    files = [f for f in repo.git("diff", "--name-only", f"{at}..HEAD", check=False).splitlines() if f]
+    later = [f for f in files if not (f.startswith("docs/") or f in ("CHANGELOG.md", "README.md"))]
+    if later:
+        more = f" (and {len(later) - 5} more)" if len(later) > 5 else ""
+        return (f"the verdict is for {at[:12]}, and later commits changed {', '.join(later[:5])}{more}: "
+                "verify again before opening the MR")
+    return None
+
+
 def mr_text(repo, spec, branch, evidence_path=None, verdict_path=None, title=None):
     """Description of the MR/PR, from the specification in Jiku, the evidence and the verdict. Git text is
     always English; what it quotes from the specification stays in the product language."""
@@ -245,6 +267,9 @@ def mr_text(repo, spec, branch, evidence_path=None, verdict_path=None, title=Non
                   oos.read_text(encoding="utf-8").strip(), ""]
     verdict = verdict_path.read_text(encoding="utf-8").strip() if verdict_path and verdict_path.exists() else ""
     if verdict:
+        stale = verdict_staleness(repo, verdict)
+        if stale:
+            parts += [f"> ⚠️ {stale}", ""]
         parts += [verdict, ""]
     parts += ["### To review", "",
               "- [ ] I tried the behaviour with `make up`",

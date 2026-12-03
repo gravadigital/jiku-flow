@@ -310,9 +310,12 @@ report); the branch and its base; anything extra to check; the previous round's 
 **Checks, in order, collecting every finding:**
 
 1. **Build and tests:** `make check`, `coverage`, `evidence --dry`, `spec diff` (nothing pending),
-   `def-check`; `make up`, `make test-e2e`, and `make test-perf` when a criterion proves an NFR by
+   `def-check --requirement` (and its «to check by hand» lines); `make up`, `make test-e2e`, and `make test-perf` when a criterion proves an NFR by
    load. It always ends with `make down` (also when a level fails), unless the stack was already up
-   when it started.
+   when it started. Any failure is a finding, also an intermittent one, unless the verifier
+   reproduces it on a copy of the base branch and shows the command and its output. In a later round
+   it first runs only what changed since the previous round's commit and rejects on any finding there;
+   APPROVED always needs the full run at the current commit.
    - **1a. End to end, per entry:** every entry the work touches has an end-to-end test that runs
      against `make up` and enters as the actor does, with the identities and replacements
      `testing.md` says, and nobody intervening. A test that calls the service's own code is an
@@ -344,11 +347,13 @@ baseline and every failing test now passes; only structure changed; the report i
 security bugs apart.
 
 **Output:** a table of checks, the verdict **APPROVED** (only with zero findings) or **REJECTED** with
+«Verified at» (the commit it verified, which `mr-text` compares with HEAD),
 each finding and its `file:line`, and a mandatory «Out of scope» section that says, for each item,
 whether it needs a choice of the user or holds a brake.
 
 **Rounds.** On REJECTED the skill fixes the cause (every place of the kind the finding names, not
-only the one cited) and launches a new verifier with the previous findings. `/jflow-build`,
+only the one cited) and launches a **new** verifier — a new subagent in the foreground, never the
+previous one resumed — with the previous findings and the commit they were found at. `/jflow-build`,
 `/jflow-fix` and `/jflow-product-scaffold` stop when a finding survives three fixes or after eight
 rounds: they do not push or comment as done, and report what is open. The adoption has no round
 limit; a finding that survives three fixes becomes a question to the user.

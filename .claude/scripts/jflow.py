@@ -278,7 +278,18 @@ def c_def_index(a, repo):
 
 
 def c_def_check(a, repo):
-    return report(D.check(D.Definition(repo)))
+    defn = D.Definition(repo)
+    obs = D.check(defn)
+    if a.requirement:
+        from jflowlib.diff import requirement_check
+        more, notes = requirement_check(repo, defn, a.requirement)
+        obs += more
+        code = report(obs)
+        if notes:
+            print("\nTo check by hand (not counted):")
+            print("\n".join(notes))
+        return code
+    return report(obs)
 
 
 def c_def_testing(a, repo):
@@ -552,10 +563,15 @@ def c_visual_pairs(a, repo):
 def c_mr_text(a, repo):
     sp = get_spec(repo, a.id, "jiku")
     branch = repo.git("rev-parse", "--abbrev-ref", "HEAD", check=False)
-    p, text = W.mr_text(repo, sp, branch, repo.tmp / f"evidence-{int(a.id)}.md",
-                        Path(a.verdict) if a.verdict else None)
+    verdict = Path(a.verdict) if a.verdict else None
+    p, text = W.mr_text(repo, sp, branch, repo.tmp / f"evidence-{int(a.id)}.md", verdict)
     print(text)
     print(f"<!-- saved in {p} -->")
+    stale = W.verdict_staleness(repo, verdict.read_text(encoding="utf-8")) if verdict and verdict.exists() else \
+        "no verdict file: pass --verdict with the verifier's message"
+    if stale:
+        print(f"\nWARNING: {stale}")
+        return 1
     return 0
 
 
@@ -758,7 +774,10 @@ def main(argv=None):
     s.add_argument("--plan", help="the plan.json of /jflow-product-discover (to distribute decisions and parameters)")
     s.add_argument("--force", action="store_true")
     cmd("def-index", c_def_index, "regenerates the indexes of blocks, entities and flows")
-    cmd("def-check", c_def_check, "consistency check of the definition, the contracts and the guides")
+    s = cmd("def-check", c_def_check, "consistency check of the definition, the contracts and the guides")
+    s.add_argument("--requirement", type=int, help="also what the work of #id on this branch must carry, against "
+                   "its base: x-origin of the operations it changed, the end-to-end tests it added in testing.md, "
+                   "and what to check by hand (x-failure, flows)")
     s = cmd("def-testing", c_def_testing, "creates or completes prd/architecture/testing.md: a row per entry point, role "
             "and external integration that does not say yet how it is tested")
     s.add_argument("--origin", default="initial", help="Origin of the new rows: initial or #id")

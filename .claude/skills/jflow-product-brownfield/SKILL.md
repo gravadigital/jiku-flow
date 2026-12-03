@@ -469,7 +469,9 @@ evidence of intent; and that the report is correct and complete, with the securi
 ```
 
 **REJECTED** → fix every finding and launch a new verifier with the previous findings ("Findings of
-the previous round: …"), until it approves: the adoption has no round limit, it ends ready. Fix the
+the previous round: …"), until it approves (a **new** verifier every round — a new `Agent` call, never `SendMessage` to the previous one, whose
+context is no longer clean —, run in the foreground: wait for its verdict before you go on. Pass it
+the previous findings and the commit it verified («Previous round at {commit}: …»).): the adoption has no round limit, it ends ready. Fix the
 cause, not the instance: a finding that names one place of a kind means searching every place of that
 kind with the verifier's method. A finding that survives three fixes is a blocking question; with the
 answer, go on. Never ask whether to verify again. What the verifier reports «Out of scope» goes to

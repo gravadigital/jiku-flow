@@ -432,8 +432,13 @@ make check
 python3 .claude/scripts/jflow.py coverage {id}
 python3 .claude/scripts/jflow.py evidence {id}
 python3 .claude/scripts/jflow.py spec diff {id}
-python3 .claude/scripts/jflow.py def-check
+python3 .claude/scripts/jflow.py def-check --requirement {id}
 ```
+
+`def-check --requirement` also lists what the verifier rejects most often and a script sees — the
+x-origin of every operation you changed, every end-to-end test you added named in `testing.md`, the
+x-failure of your failure conditions and the flows that name what you changed (to check by hand):
+resolve all of it before the verifier.
 
 While building, iterate with the fast levels (unit, component or widget tests). Before the verifier,
 the slow ones that close the requirement, as [Engineering](.claude/specs/engineering.md) and
@@ -486,11 +491,14 @@ Fixed on the way: {path of corrected-{id}.md} — check each fix and that its ki
 
 - Every round, approved or not, add its «Out of scope» items to your list (Rule 9) before going
   on: a rejected round's report is not kept.
-- **APPROVED** → save its verdict (the whole message) to `$(python3 .claude/scripts/jflow.py workdir)/verdict-{id}.md` and
-  continue.
+- **APPROVED** → save its verdict (the whole message, as it came, with its «Verified at») to
+  `$(python3 .claude/scripts/jflow.py workdir)/verdict-{id}.md` and continue. A commit after it (other than
+  the Jiku ids or the docs of Step 7) needs a new round.
 - **REJECTED** → fix every finding, prove it again, and launch a new verifier, passing it the
   previous findings ("Findings of the previous round: …") so it confirms each one is fixed before
-  looking for new ones. New findings in a later round are normal. Fix the cause, not the instance:
+  looking for new ones. A **new** verifier every round — a new `Agent` call, never `SendMessage` to the previous one, whose
+  context is no longer clean —, run in the foreground: wait for its verdict before you go on. Pass it
+  the previous findings and the commit it verified («Previous round at {commit}: …»). New findings in a later round are normal. Fix the cause, not the instance:
   when a finding names one place of a kind (a missing case, a list that misses an item), find every
   place of that kind with the method the verifier used, and fix them all. A finding about a fix on the
   way that comes back a second time: revert that fix and record it in Jiku (Rule 2, category 2).
