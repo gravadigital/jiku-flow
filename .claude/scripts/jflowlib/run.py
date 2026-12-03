@@ -80,10 +80,15 @@ def end(repo, id_, not_ours=()):
         return False, [f"run-end: no snapshot for #{id_}: run `jflow.py run-start {id_}` at the start of the run; "
                        "now only `make down` can be judged by hand"]
     before = json.loads(p.read_text(encoding="utf-8"))
+    from .workflow import remove_clean_clones
+    lines, clean = [], True
+    if remove_clean_clones(repo):
+        lines.append("removed the clean clone of the working folder")
     rows = _containers(repo)
     if rows is None:
-        return True, ["run-end: docker is not available; stop by hand any process the run started"]
-    lines, clean = [], True
+        p.unlink()
+        return True, [f"run-end: {line}" for line in lines] + \
+            ["run-end: docker is not available; stop by hand any process the run started"]
     was_up = bool(before["ours_running"])
     ours_up = [c for c in rows if c["ours"] and c["running"] and c["id"] not in before["ours_running"]]
     if ours_up and not was_up:

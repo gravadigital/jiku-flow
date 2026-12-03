@@ -545,14 +545,23 @@ IGNORED_OK = re.compile(r"(^|/)(node_modules|dist|build|\.next|\.astro|coverage|
                         r"target|\.dart_tool|\.turbo|\.cache|tmp)(/|$)|(^|/)\.env$|\.log$|\.pyc$")
 
 
+def remove_clean_clones(repo):
+    """Delete the clean clones of the working folder. Returns how many."""
+    n = 0
+    for d in repo.tmp.glob("clean-*"):
+        if d.is_dir():
+            shutil.rmtree(d, ignore_errors=True)
+            n += 1
+    return n
+
+
 def clean_clone(repo):
     """A clone of the current commit in the working folder: what git has, nothing else. Returns (path,
     [ignored files of the working copy that are not build output — candidates for something the product
     needs and git does not have])."""
     sha = repo.git("rev-parse", "HEAD")
+    remove_clean_clones(repo)  # never more than one: it is a whole copy of the repository
     dest = repo.tmp / f"clean-{sha[:12]}"
-    if dest.exists():
-        shutil.rmtree(dest)
     r = subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", str(repo.root), str(dest)], capture_output=True, text=True)
     if r.returncode != 0:
         die(f"git clone failed: {r.stderr.strip()}")

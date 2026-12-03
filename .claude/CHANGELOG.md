@@ -50,8 +50,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **The specification draft lists the allowed values** of its tables in the product language
+  («agrega | modifica | elimina», «nueva | revierte | respeta»…).
 - **`jflow.py clean-clone`** (run the checks on what git has) and **`jflow.py moved-paths`** (every place
-  that still names a folder the branch moved), used by the adoption and its verifier.
+  that still names a folder the branch moved), used by the adoption and its verifier. Only one clean clone is kept, and `run-end` removes it.
 - **The installer lists what in `.claude/` is not jiku flow** — your skills, or what a previous framework
   left, including hooks in `settings.json` that still run on every session —, without removing it.
 - **`jflow.py def-check --requirement {id}`** checks, before the verifier, what it rejected most often:

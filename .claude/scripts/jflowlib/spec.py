@@ -187,6 +187,9 @@ def render_draft(spec, lang):
     out = [f"<!-- Draft of the specification of #{spec.id}. It is written to Jiku when /jflow-spec closes. -->"]
     if head:
         out.append(f"<!--\n{head}\n-->")
+    values = lambda xs: " | ".join(say(x, lang) for x in xs)
+    out.append(f"<!-- Allowed values — «{say('Change', lang)}»: {values(CHANGES)}; «{say('Type', lang)}» of a decision: "
+               f"{values(DECISION_TYPES)}; «{say('Verification', lang)}» of an NFR: {values(VERIFICATIONS)}. -->")
     for key, title in FIELDS:
         out += ["", f"# {say(title, lang)}", "", spec.fields[key] or ""]
     return "\n".join(out).rstrip() + "\n"

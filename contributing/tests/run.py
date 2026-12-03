@@ -504,6 +504,27 @@ def scripts_deploy_notes():
 
 
 @test
+def scripts_draft_values_and_clean_clones():
+    """The draft lists the allowed values in the product language; only one clean clone is ever kept,
+    and run-end removes it."""
+    from jflowlib import spec as S
+    es = S.render_draft(S.Spec(1, S.empty("es")), "es")
+    check("agrega | modifica | elimina" in es and "nueva | revierte | respeta" in es, f"es draft:\n{es[:400]}")
+    check(S.parse_draft(es, 1).fields == S.Spec(1, S.empty("es")).fields, "the values comment leaks into a field")
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        commit(ws, "base")
+        jflow(ws, "clean-clone")
+        commit(ws, "more")
+        jflow(ws, "clean-clone")
+        tmp = Path(probe(ws, "print(repo.tmp)"))
+        check(len(list(tmp.glob("clean-*"))) == 1, "more than one clean clone kept")
+        jflow(ws, "run-start", "4", ok=(0, 1))
+        jflow(ws, "run-end", "4", ok=(0, 1))
+        check(not list(tmp.glob("clean-*")), "run-end did not remove the clean clone")
+
+
+@test
 def scripts_lang():
     """lang tells the skill the product language before any user text, and that templates are not copied."""
     with tempfile.TemporaryDirectory() as t:
