@@ -48,7 +48,7 @@ Run them in order. Collect every finding; do not stop at the first.
 ```bash
 make check
 python3 .claude/scripts/jflow.py coverage {id}          # or: coverage --ids A,B for a change
-python3 .claude/scripts/jflow.py evidence {id} --dry    # or: evidence --ids A,B
+python3 .claude/scripts/jflow.py evidence {id} --dry    # or: evidence {id} --ids A,B
 python3 .claude/scripts/jflow.py spec diff {id}         # nothing pending (not for a change or an adoption)
 python3 .claude/scripts/jflow.py def-check --requirement {id}   # plain def-check for an adoption
 ```

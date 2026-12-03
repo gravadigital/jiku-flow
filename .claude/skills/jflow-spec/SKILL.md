@@ -179,7 +179,7 @@ first. Then load what the request touches:
 
 ```bash
 python3 .claude/scripts/jflow.py load --block {PRE} [--block …] [--entity …] [--id …]
-python3 .claude/scripts/jflow.py jiku list planificacion,en_cola,desarrollo
+python3 .claude/scripts/jflow.py jiku list analisis,planificacion,en_cola,desarrollo
 ```
 
 - Always read `_jflow/prd/out-of-scope.md`.

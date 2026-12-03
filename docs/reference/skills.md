@@ -251,7 +251,7 @@ A bug, or a small change that touches nothing documented, as a task of an existi
   the way when it needs no choice, holds no brake and does not need `_jflow/`; otherwise to Jiku, one
   incidencia per subject. Its questions offer «Leave it as a separate incidencia and continue».
 - `run-start` at the start; `run-end` before finishing or when it stops.
-- Proves with `make check`, `evidence --ids`, `def-check` and the end-to-end tests of the entries it
+- Proves with `make check`, `evidence {id} --ids`, `def-check` and the end-to-end tests of the entries it
   touches; verifies; pushes; writes `mr-{id}-{slug}.md` and the Jiku comment.
 
 ## `/jflow-status`

@@ -315,6 +315,99 @@ def scripts_verdict_staleness():
         check("app.py" in run(f"Verified at: {head}"), "a code commit after the verdict is not flagged")
 
 
+def probe(ws, code, *args):
+    """Run a snippet of jflowlib inside the throwaway repository (its own working folder)."""
+    pre = "import sys; sys.path.insert(0, '.claude/scripts'); from jflowlib.repo import Repo; repo = Repo('.'); "
+    return sh([sys.executable, "-c", pre + code, *args], ws, {"TMPDIR": str(ws.parent / f"tmp-{ws.name}")}).stdout.strip()
+
+
+def commit(ws, msg, allow_empty=True):
+    sh(f"git add -A && git -c user.email=t@t -c user.name=t commit -q {'--allow-empty ' if allow_empty else ''}-m '{msg}'", ws)
+
+
+@test
+def scripts_multi_id_commits():
+    """A commit that names several requirements counts for each: release and the built check see #673."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        sh("git branch -m dev && git branch main", ws)
+        commit(ws, "fix(api): the port of the e2e base (#672, #673)")
+        commit(ws, "feat: one more (#626)")
+        out = probe(ws, "from jflowlib.workflow import pending_release_ids as p; from jflowlib.spec import "
+                        "merged_in_integration as m; print(p(repo), m(repo, 673), m(repo, 67))")
+        check(out == "[626, 672, 673] True False" or out == "[672, 673, 626] True False", f"got {out}")
+
+
+@test
+def scripts_evidence_reports():
+    """evidence needs the requirement id, and leaves out JUnit reports written before the branch started."""
+    import time
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        sh("git branch -m dev", ws)
+        commit(ws, "base")
+        time.sleep(1.1)
+        jflow(ws, "branch", "5", "x")
+        r = jflow(ws, "evidence", "--ids", "ACC-01", ok=(2,))
+        check("required" in r.stderr, f"evidence without an id was accepted:\n{r.stderr}")
+        junit = ws / "reports" / "junit"
+        junit.mkdir(parents=True)
+        (junit / "old.xml").write_text('<testsuite><testcase name="[ACC-02] old"><failure message="x"/></testcase>'
+                                       '</testsuite>', encoding="utf-8")
+        os.utime(junit / "old.xml", (time.time() - 86400, time.time() - 86400))
+        (junit / "new.xml").write_text('<testsuite><testcase name="[ACC-01] logs in"/></testsuite>', encoding="utf-8")
+        r = jflow(ws, "evidence", "5", "--ids", "ACC-01", "--dry")
+        check("Left out" in r.stdout and "old.xml" in r.stdout and "0 fail" in r.stdout, f"stale report counted:\n{r.stdout}")
+        r = jflow(ws, "evidence", "5", "--id", "ACC-01", ok=(2,))
+        check("unrecognized" in r.stderr, "--id was taken as an abbreviation of --ids")
+
+
+@test
+def scripts_contract_refs_and_affects():
+    """def-check follows $ref to shared responses and refuses x-error-NNN keys; spec check refuses an
+    Affects that is a local criterion (S20); mr-text never overwrites a hand-written MR text."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        jflow(ws, "init-project", "--project-id", "1", "--instance", "dev", "--dry-run-jiku")
+        jflow(ws, "def-base")
+        api = ws / "_jflow" / "apis" / "api.openapi.yaml"
+        api.parent.mkdir(parents=True, exist_ok=True)
+        body = (CONTRACT.format(origin="initial") + "        '403':\n          $ref: '#/components/responses/Forbidden'\n"
+                "components:\n  responses:\n    Forbidden:\n      description: no\n      x-failure: [ACC-01]\n")
+        api.write_text(body, encoding="utf-8")
+        out = jflow(ws, "def-check", ok=(0, 1)).stdout
+        check("403 response" not in out, f"a $ref to a shared response with x-failure is reported:\n{out}")
+        api.write_text(body.replace("        '403':\n          $ref: '#/components/responses/Forbidden'\n",
+                                    "        x-error-403:\n          description: no\n"), encoding="utf-8")
+        out = jflow(ws, "def-check", ok=(0, 1)).stdout
+        check("x-error-403" in out, f"the x-error-NNN trick is accepted:\n{out}")
+        code = ("from jflowlib.definition import Definition; from jflowlib import spec as S; "
+                "sp = S.Spec(9, {'scope': '## Includes\\n\\n- a', 'technicalSolution': '## Decisions\\n\\n"
+                "| Type | ID | Topic | Decision | Rejected | Reason | Affects |\\n|---|---|---|---|---|---|---|\\n"
+                "| new | DEC-90 | t | d | r | why | 9-AC-01 |', 'acceptanceCriteria': '| Change | ID | Criterion |\\n"
+                "|---|---|---|\\n| add | 9-AC-01 | x |'}); "
+                "print([o for o in S.check(sp, Definition(repo), {}) if 'S20' in o])")
+        check("S20" in probe(ws, code), "an Affects naming a local criterion is not S20")
+        mr = Path(probe(ws, "print(repo.tmp)")) / "mr-9.md"
+        mr.write_text("hand-written", encoding="utf-8")
+        code = ("from jflowlib import spec as S, workflow as W; sp = S.Spec(9, {'scope': 'x'}); "
+                "W.mr_text(repo, sp, 'feat/9-x')")
+        r = sh([sys.executable, "-c", "import sys; sys.path.insert(0, '.claude/scripts'); from jflowlib.repo import "
+                "Repo; repo = Repo('.'); " + code], ws, {"TMPDIR": str(ws.parent / f"tmp-{ws.name}")}, ok=None)
+        check(r.returncode != 0 and mr.read_text() == "hand-written", "mr-text overwrote a hand-written MR text")
+
+
+@test
+def scripts_similar_open():
+    """out-of-scope finds an open requirement that looks like what it is about to create."""
+    from jflowlib.jiku import similar_open
+    rows = [{"id": 667, "title": "Visto en #627: test intermitente al registrar horas trabajadas", "state": "analisis"},
+            {"id": 669, "title": "La lista de requisitos desborda en el móvil", "state": "analisis"},
+            {"id": 600, "title": "Test intermitente de horas trabajadas", "state": "resuelto"}]
+    near = similar_open("Visto en #636: test intermitente de horas trabajadas", rows)
+    check([r["id"] for r, _ in near] == [667], f"similar: {near}")
+
+
 @test
 def scripts_lang():
     """lang tells the skill the product language before any user text, and that templates are not copied."""

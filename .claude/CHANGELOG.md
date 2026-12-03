@@ -49,6 +49,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A commit that names several requirements** («(#672, #673)») counts for each of them in the release,
+  the CHANGELOG and the dependency checks.
+- **`evidence` needs the requirement id** (a direct change no longer shares `evidence-0.md` with every
+  other), leaves out JUnit reports from before the branch started, and says when there are uncommitted
+  changes. Options are no longer accepted abbreviated (`--id` for `--ids`).
+- **`mr-text` never overwrites an MR text written by hand** (the adoption's), unless `--force`.
+- **`spec check` refuses a decision whose «Affects» names an ID that does not exist or a local criterion**
+  (`S20`), instead of `def-check` finding it after the build.
+- **`def-check` follows `$ref` to shared responses** and refuses response keys such as `x-error-403`.
+- **`out-of-scope` no longer creates duplicates**: it lists the open requirements that look alike and
+  creates only with `--new`; `/jflow-spec` also searches the requirements in Análisis.
+- **«Specification: ready» lost by an edit in Jiku** after `spec push` is restored with
+  `jflow.py spec mark-ready`, when the fields are unchanged; `/jflow-build` tries it before stopping.
 - **`jflow.py --root` with a relative path** no longer uses a different working folder from the one the
   skills see, so drafts and recorded bases are found.
 

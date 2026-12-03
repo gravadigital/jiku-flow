@@ -242,7 +242,9 @@ comments added since it was specified (they may matter).
 python3 .claude/scripts/jflow.py spec check {id} --implement
 ```
 
-- `S18` (the description does not say «Specification: ready» («Especificación: lista»)) → stop: it is
+- `S18` (the description does not say «Specification: ready» («Especificación: lista»)) → first run
+  `jflow.py spec mark-ready {id}`: when `/jflow-spec` pushed it from this machine and only the line was
+  lost (an edit in Jiku), it restores it and you go on. Otherwise stop: it is
   a draft — for example a part of the initial plan not specified yet: "#{id} is a draft: specify it
   with `/jflow-spec {id}`".
 - `S2` (a criterion that cannot be read) → stop: someone broke the table in Jiku; show the rows.
@@ -513,8 +515,9 @@ Fixed on the way: {path of corrected-{id}.md} — check each fix and that its ki
 Record what needs the user (Rule 9), one incidencia per subject, in the product language: `jflow.py
 out-of-scope {id} --skill jflow-build --type incidencia --title "{Needs your definition: summary}" --file
 {description}` (what, where, how it works today, the options you see with your recommendation, why it
-was not done here); an item an open requirement covers, as a comment there (`--to N`). Check:
-`jflow.py out-of-scope {id} --list`.
+was not done here); an item an open requirement covers, as a comment there (`--to N`). When
+`out-of-scope` refuses and lists open requirements that look alike, comment on the one that covers it
+(`--to N`), or add `--new` if none does. Check: `jflow.py out-of-scope {id} --list`.
 If `decided-{id}.md` lists definition IDs, add them to the specification in Jiku, marked as decided
 in the implementation (only those rows; nothing else of the specification changes):
 

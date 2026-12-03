@@ -412,7 +412,9 @@ def c_spec(a, repo):
         obs = S.check(sp, defn, reserved, implement=a.implement, repo=repo, implemented_ids=implemented_ids(defn, a.id))
         if a.implement and a.source == "jiku" and sp.meta.get("spec_status") != J.SPEC_READY:
             obs.insert(0, f"[S18] #{a.id}: the description does not say the specification is ready "
-                          f"({sp.meta.get('spec_status') or 'it has no specification line'}): it is a draft, specify it first")
+                          f"({sp.meta.get('spec_status') or 'it has no specification line'}): it is a draft, specify it "
+                          f"first — or, if `/jflow-spec` pushed it and an edit in Jiku removed the line since, "
+                          f"`jflow.py spec mark-ready {a.id}` restores it when the fields are unchanged")
         return report(obs)
     if a.op == "push":
         sp = S.load_draft(repo, a.id)
@@ -432,11 +434,24 @@ def c_spec(a, repo):
         out = J.write_spec(repo, a.id, sp)
         if out is not None:
             J.set_spec_status(repo, a.id, J.SPEC_READY)
+            # what was written: `spec mark-ready` restores the line if someone's edit in Jiku removed it
+            (repo.tmp / f"pushed-{int(a.id)}.txt").write_text(S.fields_digest(sp), encoding="utf-8")
             if not J.Jiku(repo).dry:
                 S.draft_path(repo, a.id).unlink()
             print(f"specification of #{a.id} written to Jiku and marked ready")
             return 0
         return 1
+    if a.op == "mark-ready":
+        rec = repo.tmp / f"pushed-{int(a.id)}.txt"
+        if not rec.exists():
+            die(f"no record of a `spec push` of #{a.id} from this machine: check its specification in Jiku "
+                f"(`jflow.py spec show {a.id}`) and, if it is the one agreed, write it again with `/jflow-spec {a.id}`", 1)
+        now, _ = J.get_spec(repo, a.id)
+        if S.fields_digest(now) != rec.read_text(encoding="utf-8").strip():
+            die(f"the specification of #{a.id} changed in Jiku after it was pushed: review it with `/jflow-spec {a.id}`", 1)
+        J.set_spec_status(repo, a.id, J.SPEC_READY)
+        print(f"#{a.id}: the three fields are the ones pushed; «Specification: ready» restored in its description")
+        return 0
     if a.op == "review":
         print(S.review(S.load_draft(repo, a.id), S.draft_path(repo, a.id)))
         return 0
@@ -519,7 +534,7 @@ def c_coverage(a, repo):
 
 def c_evidence(a, repo):
     rows = _criteria(repo, a)
-    ok, table, summary, failed, path = E.evidence(repo, a.id or 0, rows, write=not a.dry)
+    ok, table, summary, failed, path = E.evidence(repo, a.id, rows, write=not a.dry)
     print(summary)
     print(table)
     if not a.dry:
@@ -564,7 +579,7 @@ def c_mr_text(a, repo):
     sp = get_spec(repo, a.id, "jiku")
     branch = repo.git("rev-parse", "--abbrev-ref", "HEAD", check=False)
     verdict = Path(a.verdict) if a.verdict else None
-    p, text = W.mr_text(repo, sp, branch, repo.tmp / f"evidence-{int(a.id)}.md", verdict)
+    p, text = W.mr_text(repo, sp, branch, repo.tmp / f"evidence-{int(a.id)}.md", verdict, force=a.force)
     print(text)
     print(f"<!-- saved in {p} -->")
     stale = W.verdict_staleness(repo, verdict.read_text(encoding="utf-8")) if verdict and verdict.exists() else \
@@ -658,7 +673,7 @@ def c_out_of_scope(a, repo):
     desc = Path(a.file).read_text(encoding="utf-8") if a.file else a.description
     if not desc and not a.title:
         die("nothing to record: --title and --description (or --file)")
-    print(J.out_of_scope(repo, a.id, a.skill, a.title, desc, a.type, a.to))
+    print(J.out_of_scope(repo, a.id, a.skill, a.title, desc, a.type, a.to, new=a.new))
     return 0
 
 
@@ -748,12 +763,12 @@ def c_lang_terms(a, repo):
 # ---------- parser ----------
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="jflow.py", description=__doc__.split("\n\n")[0])
+    p = argparse.ArgumentParser(prog="jflow.py", description=__doc__.split("\n\n")[0], allow_abbrev=False)
     p.add_argument("--root", help="repo root (detected by default)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def cmd(name, fn, help_):
-        s = sub.add_parser(name, help=help_)
+        s = sub.add_parser(name, help=help_, allow_abbrev=False)
         s.set_defaults(fn=fn)
         return s
 
@@ -797,8 +812,8 @@ def main(argv=None):
     s.add_argument("--source", choices=("jiku", "draft"), default="jiku")
     s.add_argument("--overview", action="store_true")
 
-    s = cmd("spec", c_spec, "specification of a requirement: draft, check, review, push, show, diff, order, amend")
-    s.add_argument("op", choices=("draft", "check", "review", "push", "show", "diff", "order", "amend"))
+    s = cmd("spec", c_spec, "specification of a requirement: draft, check, review, push, mark-ready, show, diff, order, amend")
+    s.add_argument("op", choices=("draft", "check", "review", "push", "mark-ready", "show", "diff", "order", "amend"))
     s.add_argument("--dry", action="store_true", help="amend: show the criteria without writing to Jiku")
     s.add_argument("id", type=int)
     s.add_argument("--source", choices=("jiku", "draft"), default="jiku")
@@ -826,7 +841,7 @@ def main(argv=None):
     s.add_argument("--all", action="store_true", help="every ID of the definition")
     s.add_argument("--ids", help="comma-separated list of IDs")
     s = cmd("evidence", c_evidence, "criterion → test → result from reports/junit/")
-    s.add_argument("id", nargs="?", type=int)
+    s.add_argument("id", type=int, help="the requirement (also for a direct change: its file is evidence-{id}.md)")
     s.add_argument("--ids", help="without a specification: comma-separated list of IDs")
     s.add_argument("--dry", action="store_true", help="do not save the evidence file")
     s = cmd("visual-pairs", c_visual_pairs, "each screen of the visual reference next to its screenshot")
@@ -835,6 +850,7 @@ def main(argv=None):
     s = cmd("mr-text", c_mr_text, "MR/PR description of a requirement")
     s.add_argument("id", type=int)
     s.add_argument("--verdict", help="file with the verifier's verdict")
+    s.add_argument("--force", action="store_true", help="replace an mr-{id}.md that was written by hand")
 
     cmd("release-info", c_release_info, "requirements to release and suggested version")
     s = cmd("changelog", c_changelog, "adds a version's section to the CHANGELOG")
@@ -889,6 +905,7 @@ def main(argv=None):
     s.add_argument("--type", choices=J.TYPES, default="incidencia")
     s.add_argument("--to", type=int, help="comment on the requirement that already covers it, instead of creating one")
     s.add_argument("--list", action="store_true", help="show what was recorded for this requirement")
+    s.add_argument("--new", action="store_true", help="create it even if an open requirement looks alike")
 
     a = p.parse_args(argv)
     repo = Repo(a.root)

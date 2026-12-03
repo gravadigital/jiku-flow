@@ -152,8 +152,9 @@ alternatives a person cares about?**
 | 6. A problem of jiku flow or the environment | A script that fails; a port in use | **Not to Jiku**: the final report, marked as such |
 | 7. An opinion: a refactor, an idea, "it would be nice if" | — | **Not to Jiku**: the final report, if worth it; the user decides |
 
-- **Before creating, search** the open requirements (`jflow.py jiku list`, also in `analisis`): if one
-  already covers it, comment there (`--to N`) instead.
+- **Before creating, search** the open requirements: `out-of-scope` does it and refuses when an open
+  one looks alike, listing it. If one covers it, comment there (`--to N`); if none does, create it with
+  `--new`.
 - **Each description starts with what it needs** — «Needs your definition: …» («Necesita tu
   definición: …») or «Too big for #{id}: …» («Demasiado grande para #{id}: …») — then what was seen, how
   to reproduce it when known, where (`archivo:línea`), how it works today, the options with a

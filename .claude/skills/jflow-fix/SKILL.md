@@ -175,12 +175,13 @@ way here. Everything else — it needs a choice, holds a brake, needs `_jflow/`,
 its fix twice — is recorded at close (also when you stop) as the [Jiku spec](.claude/specs/jiku.md)
 says (What Is Seen Out of Scope): one incidencia per subject, in the product language, its
 description starting with what it needs (`jflow.py out-of-scope {id} --skill jflow-fix --type
-incidencia --title "{Needs your definition: summary}" --file {description}`). If you learn something
+incidencia --title "{Needs your definition: summary}" --file {description}`; when it lists open
+requirements that look alike, comment on the one that covers it with `--to N`, or add `--new`). If you learn something
 an agent should not repeat, add one line to the service's "Recurring errors".
 
 ```bash
 make check
-python3 .claude/scripts/jflow.py evidence --ids {IDs proven, comma-separated}
+python3 .claude/scripts/jflow.py evidence {id} --ids {IDs proven, comma-separated}
 python3 .claude/scripts/jflow.py def-check --requirement {id}
 ```
 

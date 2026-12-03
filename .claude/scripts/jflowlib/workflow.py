@@ -6,7 +6,7 @@ import subprocess
 import shutil
 
 from .lang import canon, say, structure, value
-from .md import render_table, slugify
+from .md import cited_ids, render_table, slugify
 from .repo import die
 
 GITIGNORE_LINES = ["reports/", ".env", "__pycache__/"]
@@ -228,7 +228,10 @@ def verdict_staleness(repo, verdict):
     return None
 
 
-def mr_text(repo, spec, branch, evidence_path=None, verdict_path=None, title=None):
+MR_MARK = "<!-- written by jflow.py mr-text -->"
+
+
+def mr_text(repo, spec, branch, evidence_path=None, verdict_path=None, title=None, force=False):
     """Description of the MR/PR, from the specification in Jiku, the evidence and the verdict. Git text is
     always English; what it quotes from the specification stays in the product language."""
     dev = base_of(repo, branch)
@@ -276,8 +279,11 @@ def mr_text(repo, spec, branch, evidence_path=None, verdict_path=None, title=Non
               "- [ ] The acceptance criteria are covered by the evidence",
               "- [ ] The changes in `_jflow/` match what was implemented",
               "- [ ] `make check` passes in CI"]
-    text = "\n".join(parts).rstrip() + "\n"
+    text = MR_MARK + "\n" + "\n".join(parts).rstrip() + "\n"
     p = repo.tmp / f"mr-{spec.id}.md"
+    if p.exists() and not force and not p.read_text(encoding="utf-8").startswith(MR_MARK):
+        die(f"{p} was written by hand (an adoption or a skill wrote it), not by mr-text: not overwriting it. "
+            "Use --force to replace it")
     p.write_text(text, encoding="utf-8")
     return p, text
 
@@ -298,12 +304,7 @@ def pending_release_ids(repo):
     dev, main = repo.integration_branch, repo.production_branch
     rng = f"{main}..{dev}" if repo.git("rev-parse", "--verify", "--quiet", main, check=False) else dev
     log = repo.git("log", rng, "--format=%s%n%b", check=False)
-    seen = []
-    for m in re.finditer(r"\(#(\d+)\)", log):
-        i = int(m.group(1))
-        if i not in seen:
-            seen.append(i)
-    return seen
+    return cited_ids(log)
 
 
 def released_ids(repo):
@@ -311,7 +312,7 @@ def released_ids(repo):
     main = repo.production_branch
     if not repo.git("rev-parse", "--verify", "--quiet", main, check=False):
         return set()
-    return {int(i) for i in re.findall(r"\(#(\d+)\)", repo.git("log", main, "--format=%s%n%b", check=False))}
+    return set(cited_ids(repo.git("log", main, "--format=%s%n%b", check=False)))
 
 
 def contract_major_bumped(repo):
@@ -364,7 +365,7 @@ def changelog(repo, version, reqs, write=True, known=()):
             sub = canon(block[4:].strip().split("\n")[0])
             kept.append(block)
             continue
-        cited = {int(i) for i in re.findall(r"\(#(\d+)\)", block)}
+        cited = set(cited_ids(block))
         if block.startswith("- ") and cited & ids:
             moved.setdefault(sub if sub in moved else "Changed", []).append(block.rstrip("\n"))
         else:
@@ -374,7 +375,7 @@ def changelog(repo, version, reqs, write=True, known=()):
     groups = {g: list(v) for g, v in moved.items()}
     already = current.replace(unreleased, "")
     for r in reqs:
-        if re.search(rf"\(#{r['id']}\)", already) or any(f"(#{r['id']})" in e for v in moved.values() for e in v):
+        if int(r["id"]) in cited_ids(already) or any(int(r["id"]) in cited_ids(e) for v in moved.values() for e in v):
             continue
         g = {"funcionalidad": "Added", "incidencia": "Fixed"}.get(r.get("type"), "Changed")
         title = re.sub(r"^\s*\d+\s*·\s*", "", r.get("title", ""))
@@ -382,7 +383,7 @@ def changelog(repo, version, reqs, write=True, known=()):
     if not any(groups.values()):
         return None
     section = f"## [{version}] - {datetime.date.today().isoformat()}\n"
-    first_id = lambda e: int(m.group(1)) if (m := re.search(r"\(#(\d+)\)", e)) else 0
+    first_id = lambda e: (cited_ids(e) or [0])[0]
     for g, items in groups.items():
         items = sorted(items, key=first_id)
         if items:

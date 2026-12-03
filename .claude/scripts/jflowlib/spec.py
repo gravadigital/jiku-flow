@@ -311,6 +311,15 @@ def check(spec, defn, reserved=None, implement=False, repo=None, implemented_ids
             add("S6", f"decision {d.get('ID', '?')}: «{kind}» but it is not in the definition")
     introduced = spec.introduced_ids()
     pool = known | ahead | introduced
+    from .definition import affects_ok
+    for d in spec.decisions():
+        if value(d.get("Type")) not in ("new", "reverts"):
+            continue
+        for a in [x.strip() for x in (d.get("Affects") or "").split(",") if x.strip() and x.strip() not in ("—", "-")]:
+            # services, modules and blocks may arrive with this specification: only IDs are checked here
+            if LOCAL_AC_RE.fullmatch(a) or (is_id(a) and not affects_ok(defn, a, pool)):
+                add("S20", f"decision {d.get('ID', '?')}: Affects «{a}» is not an ID of the definition nor one this "
+                           "specification adds (a local criterion {id}-AC-NN is not: name the rule it is about)")
     kinds = {prefix_of(i) for i in pool | set(reserved or {})} | {"U", "INT", "NFR", "DEC", "DEC-T", "INV", "GAR", "CRED"}
     loose = sorted({i for i in ids_in(spec.text()) if not LOCAL_AC_RE.fullmatch(i) and prefix_of(i) in kinds}
                    - pool)
@@ -479,9 +488,10 @@ def merged_in_integration(repo, id_):
     it: (#id)."""
     from .workflow import base_of, stacking_base
     refs = dict.fromkeys([repo.integration_branch, base_of(repo), stacking_base(repo)])
+    from .md import cited_ids
     for ref in refs:
-        out = repo.git("log", ref, "--oneline", "-E", f"--grep=\\(#{int(id_)}\\)", check=False)
-        if out.strip():
+        out = repo.git("log", ref, "--format=%s%n%b", "-E", f"--grep=#{int(id_)}([^0-9]|$)", check=False)
+        if int(id_) in cited_ids(out):
             return True
     return False
 
