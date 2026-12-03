@@ -86,12 +86,16 @@ document: read it at runtime when the step needs it.
 
 | Kind | Skills | Rule |
 |---|---|---|
-| Interactive | `jflow-product-discover`, `jflow-spec`, `jflow-release` (one confirmation) | The user decides every rule; what is written is confirmed with `AskUserQuestion` (per section in `jflow-product-discover`, the whole draft once in `jflow-spec`) |
-| Autonomous | `jflow-product-scaffold`, `jflow-product-brownfield`, `jflow-build`, `jflow-fix` | Only the git and state checks at the start may ask (`jflow-product-brownfield` also asks once, in one round after its survey: the values only the user has and the behaviors to confirm). After them, never ask about the process. `jflow-build` asks a large gap the specification does not decide (options and a recommendation, all at once) and writes the answer to the specification in Jiku before building it; it is never filled in silently |
+| Interactive | `jflow-product-discover`, `jflow-spec`, `jflow-release` (one confirmation) | The user decides every choice that is theirs; what is written is confirmed with `AskUserQuestion` (per section in `jflow-product-discover`, the whole draft once in `jflow-spec`, with the summary of `jflow.py spec review`). `jflow-spec` asks only what needs a choice a person cares about (scope, business rules, security policy and permissions, stored data, time and concurrency with real alternatives, user experience, contradictions) and decides what a default, a standard or consistency settles, marked `(proposed)` and listed in the review |
+| Autonomous | `jflow-product-scaffold`, `jflow-product-brownfield`, `jflow-build`, `jflow-fix` | Only the git and state checks at the start may ask (`jflow-product-brownfield` also asks once, in one round after its survey: the values only the user has and the behaviors to confirm). After them, never ask about the process. `jflow-build` asks a gap the specification does not decide only when it needs a choice between real alternatives (options and a recommendation, all at once) and writes the answer to the specification in Jiku before building it; it is never filled in silently. Autonomous skills leave the machine as they found it: `jflow.py run-start` at the start, and before finishing or stopping they stop their background tasks and run `jflow.py run-end` |
 | Read-only | `jflow-status` | Never write, in the repo or in Jiku |
 
+Every question of `jflow-spec`, `jflow-build` and `jflow-fix` also offers «Leave it as a separate
+incidencia and continue»: the point is recorded in Jiku at once with its context (`jflow.py
+out-of-scope`), the specification excludes it, and the build leaves it working as today.
+
 Every skill that works on a requirement checks the git state (`jflow.py git-check`) and the Jiku state
-at the start, and warns and asks when they are not the expected ones.
+at the start; it warns, and asks only when there is a real choice.
 
 Autonomous skills that produce code or the definition always end with the `jflow-verifier-agent` subagent: they are done only with
 its APPROVED verdict. Each new verifier gets the previous findings; each fix covers every place of the kind the finding names, not only the one it cites; they stop when a finding survives three fixes or after eight rounds, and report honestly that the work is not done.

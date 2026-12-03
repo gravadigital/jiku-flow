@@ -64,9 +64,10 @@ The format they read and write is the [Requirement Spec](../../.claude/specs/req
 | `spec draft ID` | Creates the local draft of the specification in the working folder (`spec-{id}.md`), from what the requirement already has in Jiku, or empty; or says it is resuming an existing draft. Prints its path |
 | `spec check ID [--source draft] [--implement] [--offline]` | Checks the specification (`S1`–`S19`, listed below). `--source draft` checks the local draft instead of Jiku. `--implement` adds what must hold to build it: dependencies merged in `dev`, kept decisions still in force (`S9`), the «ready» line (`S18`) |
 | `spec order ID [--source draft]` | Where the requirement stands: each dependency (`MERGED`, `PENDING`, `CANCELLED`) and the open requirements that depend on it, with the IDs they cite that this one modifies, removes or reverts. The last line, `order: …`, is what `/jflow-build` stops on |
+| `spec review ID` | The minimal summary of the draft for the user's single review: scope, criteria by `Change`, new and reverted decisions, parameters, the decisions marked «(proposed)» (decided by best practice) and what «Excludes» leaves out |
 | `spec push ID` | Writes the draft to Jiku (scope, proposal, acceptance criteria), sets the line «Specification: ready ({date})» at the end of the description, and deletes the draft. Refuses if the specification changed in Jiku since the draft started. Never changes the state |
 | `spec show ID` | Prints the specification Jiku has |
-| `spec diff ID` | What is left to do on the current branch: the specification against the branch's definition and tests (criteria new, changed or extra; decisions; parameters), and the definition of `dev` against the branch's (a decision that changed without being reverted, a row that changed without a criterion, an out-of-scope row removed without its decision) |
+| `spec diff ID` | What is left to do on the current branch: the specification against the branch's definition and tests (criteria new, changed or extra; decisions; parameters), and the definition of the branch's base (`dev`, or the base it was cut from) against the branch's (a decision that changed without being reverted, a row that changed without a criterion, an out-of-scope row removed without its decision) |
 | `spec amend ID [--dry]` | Appends to the criteria in Jiku the IDs `/jflow-build` decided (from `decided-{id}.md`, with the text of the branch's definition), under «Decided in the implementation: …». Touches nothing else. `--dry` only shows them |
 
 The checks of `spec check`:
@@ -98,8 +99,11 @@ The checks of `spec check`:
 | Command | What it does |
 |---|---|
 | `branches [--push]` | Makes sure `main` and `dev` exist (in an empty repository, with a first commit) and leaves the copy on `dev`. With `--push`: also checks nothing is left uncommitted and pushes both if there is a remote |
-| `git-check --mode implement\|base\|read` | Where the working copy stands before a skill starts. Prints one of `OK`, `BEHIND`, `DIRTY`, `OTHER_BRANCH`, `NO_REMOTE`, `NO_DEV`, and, in `base` mode, `DEV_HAS_MORE` (`dev` has files besides the discovery and jiku flow). `read` does not report `DIRTY`. Each skill decides what each result means (see [Skills](skills.md)) |
-| `branch ID SLUG [--kind feat\|fix]` | Creates the requirement's branch from `dev` (`feat/{id}-{slug}` or `fix/{id}-{slug}`), resumes it if it is open, or creates `-2`, `-3`… if it was already merged (a reopened requirement). Prints `new`, `resumed` or `new (reopened N)` |
+| `git-check --mode implement\|base\|read` | Where the working copy stands before a skill starts. Prints one of `OK`, `BEHIND`, `DIRTY`, `OTHER_BRANCH`, `NO_REMOTE`, `NO_DEV`, and, in `base` mode, `DEV_HAS_MORE` (`dev` has files besides the discovery and jiku flow). `read` does not report `DIRTY`. Standing on the base recorded with `base set` is `OK`. Each skill decides what each result means (see [Skills](skills.md)) |
+| `base [show\|set BRANCH\|clear]` | The branch new requirement branches are cut from: `dev`, or a branch of a batch not merged in `dev` yet, recorded in the working folder with `set` (`clear` goes back to `dev`). `show` also prints the base of the current branch |
+| `branch ID SLUG [--kind feat\|fix] [--from BRANCH]` | Creates the requirement's branch (`feat/{id}-{slug}` or `fix/{id}-{slug}`) from `--from`, the base recorded with `base set`, or `dev`, and remembers that base for `spec diff`, `mr-text` and the verifier; resumes it if it is open, or creates `-2`, `-3`… if it was already merged (a reopened requirement). Prints `new`, `resumed` or `new (reopened N)`, with `from {base}` when it is not `dev` |
+| `run-start ID` | At the start of a run: records which containers exist on the machine and which of this repository's are running |
+| `run-end ID [--not-ours C …]` | Before a run finishes or stops: brings down what the run brought up (`make down` when the stack was down at the start), removes this repository's containers the run created, and lists the other containers created meanwhile as «NOT OURS?» without touching them. `--not-ours` accepts the ones the agent checked belong to another project. Exits 1 while something is left |
 
 ## Tests and evidence
 
@@ -108,7 +112,7 @@ The checks of `spec check`:
 | `coverage [ID] [--all] [--ids A,B]` | Which IDs have a test that names them in brackets (`[CAN-E1] …`), scanning the tests of the repository. With an id: the criteria of its specification. `--all`: every ID of the definition that must have a test. `--ids`: a given list |
 | `evidence [ID] [--ids A,B] [--dry]` | Criterion → test → result, computed from the JUnit reports in `reports/junit/`. Saves it to `evidence-{id}.md` in the working folder for the MR text; `--dry` does not save. `--ids` for a change without a specification |
 | `visual-pairs ID [--source jiku\|draft]` | When the specification has a «Visual reference»: puts each screen of the design package next to its screenshot, whole and by zones, in `reports/screenshots/{id}/pairs/`, and lists the decided differences. Prints `MISSING` for a reference or screenshot that is not there. If Jiku does not answer, it uses the last copy from `jiku fetch` and says so |
-| `mr-text ID [--verdict FILE]` | Writes the MR/PR description (`mr-{id}.md` in the working folder): scope, evidence, new and reverted decisions, the definition files changed, what was decided and corrected in the implementation, what was recorded out of scope, and the verifier's verdict |
+| `mr-text ID [--verdict FILE]` | Writes the MR/PR description (`mr-{id}.md` in the working folder), towards the branch's base: scope, evidence, new and reverted decisions, the definition files changed, what was decided in the implementation and fixed on the way, what was recorded out of scope, and the verifier's verdict |
 
 ## Release
 
@@ -180,7 +184,10 @@ repository and lost on reboot by design. It holds what a run needs but the repos
 | `spec-{id}.md` | `spec draft`: the draft of a specification, until `spec push` |
 | `plan.json`, `plan/` | `/jflow-product-discover` and `plan-build`: the plan and its drafts |
 | `evidence-{id}.md` | `evidence` |
-| `decided-{id}.md`, `corrected-{id}.md` | `/jflow-build` and `/jflow-fix`: what the implementation decided and corrected on the way |
+| `decided-{id}.md`, `corrected-{id}.md` | `/jflow-build` and `/jflow-fix`: what the implementation decided, and what it fixed on the way (each with its kind) |
+| `branch-bases.json` | `base set` and `branch`: the recorded base, and the base of each branch cut from it |
+| `run-{id}.json` | `run-start`: the containers before the run, for `run-end` |
+| `not-small-{id}.md` | `/jflow-fix`, when a change is not small: what it changes, so `/jflow-spec` does not send it back |
 | `out-of-scope-{id}.md` | `out-of-scope` |
 | `verdict-{id}.md` | The skill, with the verifier's approved verdict |
 | `mr-{id}.md` | `mr-text` (`/jflow-fix` writes `mr-{id}-{slug}.md`) |

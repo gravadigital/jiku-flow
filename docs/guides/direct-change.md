@@ -28,19 +28,24 @@ requirement in Jiku, which it never creates on its own). When in doubt, it asks.
 
 ## What it does
 
-1. **Checks** that you are on `dev`, up to date and clean (as `/jflow-build` does). If the requirement
-   is not in Desarrollo, it offers to move it there; if it is Cancelado, it stops.
+1. **Checks** that you are on `dev` (or the base recorded with `jflow.py base set`), up to date and
+   clean (as `/jflow-build` does). If the requirement is Cancelado, it stops; in any other state it goes
+   on and moves it to Desarrollo when the work starts. It notes what is running (`jflow.py run-start`).
 2. **Reads** the requirement from Jiku and finds what the change touches, in the code and in the
    definition.
-3. **Starts:** creates `fix/{id}-{slug}` from `dev` and the task in Jiku, assigned to you.
+3. **Starts:** creates `fix/{id}-{slug}` from `dev` (or the recorded base) and the task in Jiku,
+   assigned to you.
 4. **Implements.** A bug is reproduced first: a test that fails because of it, tagged with the ID of
    the rule it breaks (`[CAN-E1] …`); then the fix. An improvement gets the test that proves it.
 5. **Proves and verifies:** `make check`, the end-to-end tests of the entries it touches against
    `make up`, the evidence, and the verifier's approval. It never touches `_jflow/`: if the change
    needs to, it was not small.
 6. **Closes:** pushes, leaves the MR text and comments in Jiku. For an incidencia, it suggests the
-   resolution type to close it with.
+   resolution type to close it with. Then it stops what it started and runs `jflow.py run-end`, also
+   when it stops early.
 
-The same mistake somewhere else (other messages, another operation) is not part of the change unless
-you asked for it: it goes to Jiku as an incidencia with its origin, and is listed in the MR. See
+What it sees outside the change (the same mistake in other messages, a flaky test, a token in a log) is
+fixed on the way when it needs no choice and does not touch `_jflow/` — in its own commit, with its
+test, listed in the MR. What needs your choice goes to Jiku, one incidencia per subject. Any question
+it asks offers «Leave it as a separate incidencia and continue». See
 [What is seen out of scope](jiku.md#what-is-seen-out-of-scope).

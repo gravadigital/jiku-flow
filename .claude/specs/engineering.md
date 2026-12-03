@@ -97,7 +97,10 @@ IDs: `[RES-01][RES-18] …`. `jflow.py coverage` reads these names.
 - Time is controlled (an injectable clock); no test waits on the wall clock.
 - External systems are faked at the boundary (a fake server or a container: Mailpit for SMTP), never
   by mocking the product's own modules.
-- Tests are independent and repeatable: each one creates its data.
+- Tests are independent and repeatable: each one creates its data and removes it at the end (also
+  the end-to-end suites, against `make up`: a local database must not grow with every run).
+- Tests leave nothing running: a container or database a test level starts for itself is removed when
+  it ends, and the root `make test-e2e` brings the product down at the end when it had to bring it up.
 - **JUnit XML**: `make test` writes one report per service and level to
   `reports/junit/{service}-{level}.xml`. Every stack in use supports it (Vitest/Jest reporters,
   `gotestsum` for Go, Playwright, `flutter test --machine` + a converter). `jflow.py evidence` reads
@@ -277,11 +280,12 @@ one fixes it.
 
 | Item | Default |
 |---|---|
-| Branches | `dev` = integration; `main` = production. `feat/{id}-{slug}` for a specified requirement (`-2`, `-3`… when it is reopened after a merge), `fix/{id}-{slug}` for a direct change, both from `dev` (`jflow.py branch`). Branch names are English. The base product is built like any requirement, on `feat/{id}-base-product` |
-| Before starting | `jflow.py git-check`: on `dev`, up to date with the remote and clean. Behind the remote or with uncommitted changes: stop until pulled or committed. On another branch or without a remote: warn and ask |
+| Branches | `dev` = integration; `main` = production. `feat/{id}-{slug}` for a specified requirement (`-2`, `-3`… when it is reopened after a merge), `fix/{id}-{slug}` for a direct change, both from `dev` (`jflow.py branch`) — or from the base the user records with `jflow.py base set` (a batch of requirements stacked on a branch of their own not merged in `dev` yet). Branch names are English. The base product is built like any requirement, on `feat/{id}-base-product` |
+| Before starting | `jflow.py git-check`: on `dev` (or the recorded base), up to date with the remote and clean. Behind the remote or with uncommitted changes: stop until pulled or committed. On another branch: ask once whether to keep it as the base; without a remote: warn |
+| After finishing | Nothing the run started is left running: `jflow.py run-start` / `run-end` around every skill that brings the product up |
 | Specifications | In Jiku, never in the repository (see Requirement Spec) |
 | Commits | Conventional Commits in English: `feat(api): cancel by WhatsApp (#812)`. One commit per coherent step; never a commit that breaks `make check` at the end of the branch |
-| MR/PR | From the requirement's branch to `dev`. The agent pushes the branch and leaves the description (`jflow.py mr-text {id}`); the user opens it, reviews, tests and merges |
+| MR/PR | From the requirement's branch to its base (`dev`, or the recorded base). The agent pushes the branch and leaves the description (`jflow.py mr-text {id}`); the user opens it, reviews, tests and merges |
 | Release | `/jflow-release`: CHANGELOG section from the requirements merged in `dev` that `main` does not have, merge `dev` → `main`, tag `vX.Y.Z` on `main` |
 
 ## Versioning

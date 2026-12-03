@@ -100,7 +100,7 @@ requirement. Deploying, and moving requirements to Revisión, are people's.
 | People | The agent |
 |---|---|
 | Create the Jiku project | Links the repository to it |
-| Decide every rule, decision and criterion | Proposes, challenges, records the reason |
+| Decide every choice they care about: scope, rules, permissions, data, user experience | Proposes, challenges, records the reason; decides in view what a default or a standard settles, marked `(proposed)` |
 | Approve, prioritize (En cola) | Moves a requirement to Desarrollo when it starts building it, or when the user confirms reopening it |
 | Open, review, try and merge the MR | Pushes the branch and leaves the MR description, with the evidence and the verdict |
 | Deploy, Revisión, Resuelto, Cancelado | Nothing |
@@ -115,12 +115,14 @@ internal.
 | Skill | Asks |
 |---|---|
 | `/jflow-product-discover` | Throughout: it is the definition of the product |
-| `/jflow-spec` | Every decision, and one review of the whole draft before writing to Jiku |
+| `/jflow-spec` | What needs the user's choice, and one confirmation before writing to Jiku |
 | `/jflow-product-scaffold` | Only the technical specification, at the start |
-| `/jflow-build` | The start checks, and the large gaps, all in one round before building |
-| `/jflow-fix` | Only if it is unsure the change is small |
+| `/jflow-build` | The start checks (the base branch once), and the gaps that need a choice, all in one round before building |
+| `/jflow-fix` | Only if it is unsure the change is small, or something needs a choice |
 | `/jflow-product-brownfield` | One round after the survey; later, only what blocks the product being ready |
 | `/jflow-release` | The version |
 
-The autonomous skills never ask about the process — whether to go on, verify again, fix a finding or
-record what they saw. They do it, and report it at the end.
+Every question of `/jflow-spec`, `/jflow-build` and `/jflow-fix` also offers «Leave it as a separate
+incidencia and continue». The autonomous skills never ask about the process — whether to go on, verify
+again, fix a finding or record what they saw. They do it, report it at the end, and leave the machine
+as they found it (`jflow.py run-end`).

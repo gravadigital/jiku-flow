@@ -36,8 +36,9 @@ DECISION_TEXT = ("Topic", "Decision", "Rejected", "Reason")
 
 
 def integration_definition(repo):
-    """The definition as the integration branch has it, read into a temporary folder; None when the
-    current branch is the integration branch or it has no definition."""
+    """The definition as the current branch's base has it (the integration branch, or the base recorded
+    when the branch was cut from another one), read into a temporary folder; None when the current branch
+    is that base or it has no definition."""
     import io
     import shutil
     import subprocess
@@ -46,7 +47,8 @@ def integration_definition(repo):
     from .definition import Definition
     from .repo import Repo
 
-    branch = repo.integration_branch
+    from .workflow import base_of
+    branch = base_of(repo)
     if repo.git("rev-parse", "--abbrev-ref", "HEAD", check=False).strip() == branch:
         return None
     r = subprocess.run(["git", "archive", "--format=tar", branch, "_jflow"], cwd=repo.root, capture_output=True)

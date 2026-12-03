@@ -10,9 +10,9 @@ writes.
 | [`/jflow-product-discover`](#jflow-product-discover) | `[brief …]` | Interactive | `_jflow/project.yaml`, `_jflow/discovery/`, on `dev` | The base requirement and one per part of the plan, as drafts, in Planificación |
 | [`/jflow-product-scaffold`](#jflow-product-scaffold) | `{id}` | Technical questions first, then autonomous | Skeleton, definition of the base, guides; branch `feat/{id}-base-product` | Specification of the base (ready); Desarrollo; closing comment; what is seen out of scope |
 | [`/jflow-product-brownfield`](#jflow-product-brownfield) | `[id]` | Autonomous, with one round of questions | The repository brought to the minimum, the definition of what exists, guides, adoption report; branch `feat/{id}-adoption` | The adoption requirement (if missing), one incidencia per security bug, closing comment |
-| [`/jflow-spec`](#jflow-spec) | `{id} [text]` | Interactive | Nothing | Scope, proposal, criteria, the ready line; Desarrollo when reopening; what is postponed, if the user agrees |
-| [`/jflow-build`](#jflow-build) | `{id}` | Autonomous, after the start checks and one round for large gaps | Code, tests, definition, contracts, guides; branch `feat/{id}-{slug}` | Desarrollo; answers to large gaps in the specification; decided criteria; closing comment; what is seen out of scope |
-| [`/jflow-fix`](#jflow-fix) | `{id} {what}` | Autonomous | Code and tests; branch `fix/{id}-{slug}` | A task; Desarrollo if the user agrees; closing comment; what is seen out of scope |
+| [`/jflow-spec`](#jflow-spec) | `{id} [text]` | Interactive | Nothing | Scope, proposal, criteria, the ready line; Desarrollo when reopening; what the user leaves out, as an incidencia or a comment |
+| [`/jflow-build`](#jflow-build) | `{id}` | Autonomous, after the start checks and one round for large gaps | Code, tests, definition, contracts, guides; branch `feat/{id}-{slug}` | Desarrollo; answers to large gaps in the specification; decided criteria; closing comment; what needs the user, one incidencia per subject |
+| [`/jflow-fix`](#jflow-fix) | `{id} {what}` | Autonomous | Code and tests; branch `fix/{id}-{slug}` | A task; Desarrollo; closing comment; what needs the user, one incidencia per subject |
 | [`/jflow-status`](#jflow-status) | — | Read-only | Nothing | Nothing |
 | [`/jflow-release`](#jflow-release) | — | One confirmation | `CHANGELOG.md` on `dev`; merge to `main`, tag | A comment on every released requirement; an incidencia if the regression fails |
 | [`/jflow-framework-update`](#jflow-framework-update) | — | Asks only about local changes | `.claude/` (not committed) | Nothing |
@@ -24,8 +24,18 @@ writes.
   See [Language](language.md).
 - **Start checks.** Every skill that works on a requirement runs `jflow.py git-check` and reads the
   requirement from Jiku (`jflow.py jiku fetch`) first. When the branch or the Jiku state is not the
-  expected one it warns and asks (the user is responsible), stops when continuing would do damage
-  (`BEHIND`, `DIRTY`), and aborts on a `cancelado` requirement.
+  expected one it warns, and asks only when there is a real choice (the user is responsible), stops
+  when continuing would do damage (`BEHIND`, `DIRTY`), and aborts on a `cancelado` requirement.
+  `/jflow-build` and `/jflow-fix` accept the base recorded with `jflow.py base set` as their starting
+  branch, and on another branch ask once whether to keep it as the base.
+- **Questions only where the user decides.** `/jflow-spec`, `/jflow-build` and `/jflow-fix` ask only
+  what needs a choice between alternatives a person cares about, and every question also offers
+  «Leave it as a separate incidencia and continue»: the point is recorded in Jiku at once with its
+  context, and the work goes on without it.
+- **Leave the machine as it was.** `/jflow-build`, `/jflow-fix` and `/jflow-product-brownfield` run `jflow.py run-start` at the
+  start and, before finishing or when they stop, stop their background tasks and run `jflow.py
+  run-end`: it brings down what the run brought up and removes this repository's containers the run
+  created. The verifier ends with `make down` unless the stack was already up.
 - **Deterministic work through `jflow.py`.** IDs, indexes, checks, evidence, branches and every read
   or write to Jiku go through the [script](scripts.md), never by hand.
 - **Done means verified.** The skills that build (`/jflow-product-scaffold`, `/jflow-build`,
@@ -34,7 +44,7 @@ writes.
 - **The agent never** approves, prioritizes, merges, deploys, or moves a requirement to En cola,
   Revisión, Resuelto or Cancelado. It opens no MR/PR: it pushes the branch and leaves the
   description in the working folder.
-- **What is seen out of scope goes to Jiku, not into the branch.** See
+- **What is seen out of scope is fixed on the way, or goes to Jiku when it needs the user.** See
   [What is seen out of scope](#what-is-seen-out-of-scope).
 
 Expected Jiku state at the start:
@@ -42,8 +52,8 @@ Expected Jiku state at the start:
 | Skill | Expected | Otherwise |
 |---|---|---|
 | `/jflow-spec` | `planificacion` | `analisis`, `en_cola`, `desarrollo`: warn and ask. `revision`, `resuelto`: warn that it will be reopened and, on confirmation, move it to `desarrollo` |
-| `/jflow-build` | `en_cola` | Warn and ask (`desarrollo` may be a resumption or a reopening) |
-| `/jflow-fix` | `desarrollo` | Offer to move it to `desarrollo`; continue either way |
+| `/jflow-build` | `en_cola` | `desarrollo` (a resumption or a reopening), `analisis`, `planificacion`: continue, saying in one line that it was not approved. `revision`, `resuelto`: warn that it is merged and ask (a reopening) |
+| `/jflow-fix` | `desarrollo` | Continue; it moves it to `desarrollo` when the work starts |
 | `/jflow-product-scaffold` | `en_cola` or `planificacion` | Warn and ask |
 | `/jflow-product-brownfield` | — | Moves the adoption requirement to `desarrollo` |
 
@@ -122,7 +132,7 @@ the product ready.
 2. **Survey and baseline.** One subagent per service surveys the code (stack, modules, entities,
    schema, operations, processes, integrations, auth, tests, configuration, paths that point to it,
    observability, deviations from the defaults, suspected bugs). Meanwhile, the agent runs the
-   repository's own commands before changing anything and writes `baseline.md`.
+   repository's own commands before changing anything (after `run-start`) and writes `baseline.md`.
 3. **One round of questions:** values only the user has (written to `.env.example`, filled by the
    user in `.env`, never in the chat); identities or systems that cannot be faked for end-to-end
    tests; behaviors that may be on purpose or a mistake («On purpose» / «It is a mistake» /
@@ -141,7 +151,7 @@ the product ready.
    blocks the product being ready; «Stop the adoption» commits what is done, and running the skill
    again with the id resumes on the branch.
 8. **Close:** one incidencia per security bug in Jiku, the report updated with their ids, push, the
-   comment, the MR text.
+   comment, the MR text; then `run-end` (also when the adoption stops).
 
 Only security bugs go to Jiku; everything else goes to the report.
 
@@ -158,18 +168,24 @@ critical partner, not a scribe. The repository is read-only here.
 3. **Analyze:** what contradicts, overlaps, is out of scope, breaks a contract, needs a decision, is
    left open, hides scope, disagrees with what the requirement already says, or drops something the
    product shows or does today (checked on the code of each screen the request changes).
-4. **Decide with the user**, recommendation first: scope and proposal; every rule, failure condition,
-   decision and technical detail; the failure checklist of the discovery; a sweep of everything
-   `/jflow-build` would have to stop for (business rules and limits, effect on what is in
-   progress, security and permissions, stored values, time, concurrency, platform). NFRs this
-   requirement proves become local criteria. Engineering defaults the scope triggers come in without
-   asking. A design the product must look like becomes a «Visual reference».
+4. **Decide with the user what is theirs**, recommendation first: scope; business rules and values a
+   user sees; security policy and permissions; the effect on stored data or on what is in progress;
+   time and concurrency with real alternatives; choices of user experience; contradictions. It walks
+   the failure checklist of the discovery and sweeps everything `/jflow-build` would have to stop for,
+   and asks only the items that need a choice. What an engineering default, an established standard
+   or consistency with what is built settles (a security mechanism, internal values, test
+   infrastructure, how IDs change) it decides and writes, its reason marked «(proposed)». Every
+   question also offers «Leave it as a separate incidencia and continue»: recorded at once, and put in
+   «Excludes» with its `#id`. NFRs this requirement proves become local criteria. A design the
+   product must look like becomes a «Visual reference». Whether it could be a `/jflow-fix` is decided
+   against the definition, never by the requirement's type.
 5. **Criteria:** every requirement, failure condition, invariant and guarantee added or modified, with
    IDs from `next-id`; local `{id}-AC-NN` only for what is not definition.
 6. **Review once.** With `spec check` clean and the dependents seen (`spec order --source draft`), the
-   user reads the whole draft (the agent gives its absolute path and a summary: scope, rules and
-   decisions, criteria, assumptions, defaults that came in, out of scope, dependents). That review is
-   the approval: `spec push` writes it to Jiku with the line «Specification: ready ({date})».
+   agent gives the draft's absolute path and the minimal summary of `spec review`: scope, criteria by
+   ID, what was decided by best practice (the user can object), what was left out and recorded, and
+   dependents if any. One confirmation is the approval: `spec push` writes it to Jiku with the line
+   «Specification: ready ({date})».
 
 Does not touch the repository, write code, or approve the requirement.
 
@@ -179,23 +195,27 @@ Does not touch the repository, write code, or approve the requirement.
 
 Implements a specified requirement end to end: full freedom on how, none on what.
 
-1. **Check.** `git-check --mode implement`, `jiku fetch`, `spec order` (stops without asking while a
-   dependency is not merged or is cancelled), the state; reads `testing.md` and asks for missing
-   `.env` values of the entries it touches.
+1. **Check.** `git-check --mode implement` (on another branch, asks once whether to cut from it and
+   record it with `base set`), `jiku fetch`, `spec order` (stops without asking while a dependency is
+   not merged or is cancelled), the state (asks only when the requirement is already merged);
+   `run-start`; reads `testing.md` and asks for missing `.env` values of the entries it touches.
 2. **Specification:** `spec check --implement`. Stops on a draft (`S18`), unreadable criteria,
    dependencies not merged, IDs that no longer fit, or anything that would leave the definition
    contradicting itself: the fix is `/jflow-spec {id}`.
-3. **Branch and what is left:** `branch` (new, resumed, or reopened as `-2`, `-3`…), `spec diff`
+3. **Branch and what is left:** `branch` (from `dev` or the recorded base; new, resumed, or reopened
+   as `-2`, `-3`…), `spec diff`
    (on a reopening, only the difference), `load --requirement`.
 4. **Plan and sweep.** Lists every behavior a user or integrator will observe and checks the
-   specification fixes it. What it does not fix falls in four closed categories:
+   specification fixes it. What it does not fix, and what it sees outside the specification, is
+   sorted with one question — does it need a choice between alternatives a person cares about? — into
+   four closed categories:
 
    | Category | What | What happens |
    |---|---|---|
-   | 1. Small | A text the definition does not fix, order or presentation, an internal technical value, a value whoever deploys configures, a request with no effect | Decided and listed in `decided-{id}.md`; rows it adds go to the definition and, at close, to Jiku (`spec amend`, «Decided in the implementation») |
-   | 2. Correction on the way | Something already built that is wrong by the definition, in what this requirement changes, small, with no new behavior, decision, other service or stored data | Fixed with its test and listed in `corrected-{id}.md` |
-   | 3. Large | A business rule or limit, effect on what is in progress, security, stored values, time, concurrency, a contradiction, something that would stop working. Anything in doubt | Asked in one round before building; the answer is written to the specification in Jiku first |
-   | 4. Out of scope | Everything else seen | To Jiku at close |
+   | 1. Decide it | A text the definition does not fix, order or presentation, an internal technical value, a value whoever deploys configures, a request with no effect, and what has a single reasonable answer from an engineering default, an established standard or consistency (a security mechanism, never a policy) | Decided and listed in `decided-{id}.md` (`(presentation)` only for texts, order and formats); observable rows go to the definition and, at close, to Jiku (`spec amend`, «Decided in the implementation») |
+   | 2. On the way | Seen outside the specification and needs no choice: an error against a clear definition (any service), tests and test infrastructure, tooling, docs, traceability, a stale definition row when the evidence shows which is right, a security problem with no policy choice | Fixed with its test, in its own commit, listed with its kind (`error`, `tests`, `default`, `stale-definition`, `security`) in `corrected-{id}.md`. Not when a brake holds: a migration of stored data, a change an external integrator sees, a requirement of its own. A fix the verifier rejects twice is reverted and goes to Jiku |
+   | 3. Ask | A business rule or limit, effect on what is in progress, security policy or permissions, stored values, time, concurrency, a user experience choice, a contradiction, something that would stop working. Anything in doubt | Asked in one round before building, each question with «Leave it as a separate incidencia and continue»; the answer is written to the specification in Jiku first |
+   | 4. To Jiku | Outside the specification and needs a choice, or holds a brake | At close, one incidencia per subject |
 
    With a visual reference, it captures the product as it is and compares with the design before
    splitting the work. It may split the work across subagents.
@@ -208,10 +228,13 @@ Implements a specified requirement end to end: full freedom on how, none on what
    criterion proves an NFR by load; `visual-pairs` until no zone differs except the decided ones.
 7. **Verify** until approved; stops after a finding survives three fixes or after eight rounds, and
    then does not push.
-8. **Close:** what was seen out of scope to Jiku, `spec amend`, push, `mr-text`, the Jiku comment in
-   business terms.
+8. **Close:** what needs the user to Jiku, `spec amend`, push, `mr-text`, the Jiku comment in
+   business terms (also what was fixed on the way — security fixes named as such — and what was left
+   as a separate incidencia); then it stops its background tasks and runs `run-end` (also when it
+   stops).
 
-**Next:** the user opens the MR to `dev`, reviews it, tries it and merges it.
+**Next:** the user opens the MR to its base (`dev`, or the recorded base), reviews it, tries it and
+merges it.
 
 ## `/jflow-fix`
 
@@ -224,7 +247,10 @@ A bug, or a small change that touches nothing documented, as a task of an existi
 - Branch `fix/{id}-{slug}` and a Jiku task. A bug is reproduced by a failing test (tagged with the ID
   it violates) before it is fixed; an improvement gets its test (a local tag from `next-id {id}-AC` if
   no ID applies).
-- Never touches `_jflow/`. Corrections on the way follow the same four conditions as `/jflow-build`.
+- Never touches `_jflow/`. What it sees outside the change is sorted as in `/jflow-build`: fixed on
+  the way when it needs no choice, holds no brake and does not need `_jflow/`; otherwise to Jiku, one
+  incidencia per subject. Its questions offer «Leave it as a separate incidencia and continue».
+- `run-start` at the start; `run-end` before finishing or when it stops.
 - Proves with `make check`, `evidence --ids`, `def-check` and the end-to-end tests of the entries it
   touches; verifies; pushes; writes `mr-{id}-{slug}.md` and the Jiku comment.
 
@@ -284,8 +310,9 @@ report); the branch and its base; anything extra to check; the previous round's 
 **Checks, in order, collecting every finding:**
 
 1. **Build and tests:** `make check`, `coverage`, `evidence --dry`, `spec diff` (nothing pending),
-   `def-check`; `make up`, `make test-e2e`, `make down`, and `make test-perf` when a criterion proves
-   an NFR by load.
+   `def-check`; `make up`, `make test-e2e`, and `make test-perf` when a criterion proves an NFR by
+   load. It always ends with `make down` (also when a level fails), unless the stack was already up
+   when it started.
    - **1a. End to end, per entry:** every entry the work touches has an end-to-end test that runs
      against `make up` and enters as the actor does, with the identities and replacements
      `testing.md` says, and nobody intervening. A test that calls the service's own code is an
@@ -301,10 +328,11 @@ report); the branch and its base; anything extra to check; the previous round's 
 3. **Definition and contracts match what was built, both ways:** every criterion applied as its
    `Change` says, with `Origin`; every technical detail, parameter and decision; contracts with their
    extensions matching the code; schema and migrations agreeing; and every observable behavior of the
-   code documented. **3b:** what `decided-{id}.md` lists is only small things; anything large, or not
-   listed, is a silent decision and a finding.
+   code documented. **3b:** what `decided-{id}.md` lists needed no choice; anything that did, a
+   `(presentation)` line that is not a text, order or format, or anything not listed, is a finding.
 4. **Scope:** nothing outside the requirement's scope; for a direct change, nothing documented
-   changed. Each correction on the way meets the four conditions and has its test.
+   changed. Each fix on the way needed no choice, holds no brake, has the right kind, its own commit
+   and its test. Points the user left as separate incidencias are not pending.
 5. **Engineering defaults** the change touches: secrets, input validation, outbound address guard,
    authorization, error shape, tests and JUnit, migrations, `AGENTS.md`, `README.md`, the operations
    guide, observability, dependencies.
@@ -316,7 +344,8 @@ baseline and every failing test now passes; only structure changed; the report i
 security bugs apart.
 
 **Output:** a table of checks, the verdict **APPROVED** (only with zero findings) or **REJECTED** with
-each finding and its `file:line`, and a mandatory «Out of scope» section.
+each finding and its `file:line`, and a mandatory «Out of scope» section that says, for each item,
+whether it needs a choice of the user or holds a brake.
 
 **Rounds.** On REJECTED the skill fixes the cause (every place of the kind the finding names, not
 only the one cited) and launches a new verifier with the previous findings. `/jflow-build`,
@@ -327,20 +356,26 @@ limit; a finding that survives three fixes becomes a question to the user.
 ## What is seen out of scope
 
 While specifying, building or verifying, an agent sees things that are not the requirement's scope.
-What the product must not lose goes to Jiku through `jflow.py out-of-scope`, never into the branch:
+Each one is sorted with a single question: does fixing it need a choice between alternatives a person
+cares about? If not, and none of three brakes holds (a migration of stored data, a change an external
+integrator sees, a requirement of its own), `/jflow-build` and `/jflow-fix` fix it **on the way**, in
+the same branch. The rest goes to Jiku through `jflow.py out-of-scope`:
 
 | Kind | Goes to |
 |---|---|
-| 1. A bug in what is built | `incidencia` |
-| 2. An intermittent test (also one that fails on `dev`) | `incidencia` |
-| 3. A security risk | Its own `incidencia` |
-| 4. Something postponed on purpose | A comment on the requirement that will do it (`--to N`), or a new requirement |
-| 5. The definition or tests out of date where the work does not touch | `incidencia` (`--type otro` when nothing behaves wrong) |
+| 1. A bug in what is built | On the way; `incidencia` if it needs a choice or holds a brake |
+| 2. An intermittent test (also one that fails on `dev`) | On the way (its cause, never a retry); `incidencia` only when the cause is a behavior that needs a choice |
+| 3. A security risk | On the way when no policy is chosen, commented on the requirement being worked on; otherwise its own `incidencia` |
+| 4. Something postponed on purpose, or left out by the user | A comment on the requirement that will do it (`--to N`), or a new requirement (`incidencia` when it needs a definition) |
+| 5. The definition or tests out of date where the work does not touch | On the way (in `/jflow-fix`, only without `_jflow/`); `incidencia` (`--type otro`) when which one is right is not clear |
 | 6. A problem of jiku flow or the environment | Only the final report |
 | 7. An opinion | Only the final report, if worth it |
 
-The autonomous skills collect kinds 1, 2 and 5 into **one** incidencia per run, «Seen in #{id}: …»,
-with one line per item, each security risk apart, and record it at close (also when they stop).
-`/jflow-spec` asks before creating anything. An item an open requirement already covers becomes a
-comment there. The verifier never writes to Jiku: the skill records what it reports, even from a
-rejected round. `/jflow-product-brownfield` sends only security bugs to Jiku.
+**One incidencia per subject**, never mixing subjects or kinds, its description starting with what it
+needs — «Needs your definition: …» or «Too big for #{id}: …» — then what was seen, how it works today
+and the options with a recommendation. The autonomous skills record them at close (also when they
+stop); a point the user leaves out while being asked is recorded at once. `/jflow-spec` records what
+the user leaves out, and the bugs it notices, without asking again, and lists them in its review. An
+item an open requirement already covers becomes a comment there. The verifier never writes to Jiku:
+the skill sorts and records what it reports, even from a rejected round.
+`/jflow-product-brownfield` sends only security bugs to Jiku.

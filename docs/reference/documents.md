@@ -46,7 +46,8 @@ reports/                       Test reports and screenshots (git-ignored)
 
 **Branches:** `dev` is integration; `main` is production, tagged `vX.Y.Z` by `/jflow-release`;
 `feat/{id}-{slug}` for a specified requirement (`-2`, `-3`… when it is reopened), `fix/{id}-{slug}`
-for a direct change, both from `dev`. The base product is `feat/{id}-base-product`, the adoption
+for a direct change, both from `dev` (or from the base recorded with `jflow.py base set`, for a batch
+not merged in `dev` yet). The base product is `feat/{id}-base-product`, the adoption
 `feat/{id}-adoption`.
 
 **Commits:** Conventional Commits in English, with the requirement: `feat(api): cancel by link (#812)`.
@@ -177,7 +178,7 @@ Example of acceptance criteria (product language English):
   table `Screen · Reference · Route · State`, and the closed list `Decided difference · Screens ·
   Decision`. Everything not listed must look as the reference does.
 - After `/jflow-build`, a line «Decided in the implementation: A, B.» below the criteria marks the
-  criteria the implementation added (only small things).
+  criteria the implementation added (only what needed no choice).
 
 **Draft or ready.** The last line of the requirement's description says whether it can be built:
 «Specification: draft» (written by `plan-push`, generated from the discovery and not yet reviewed

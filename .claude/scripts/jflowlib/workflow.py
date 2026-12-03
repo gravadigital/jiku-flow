@@ -46,7 +46,8 @@ def git_check(repo, mode):
         behind = int(repo.git("rev-list", "--count", f"{dev}..{remote}", check=False) or 0)
         if behind:
             return "BEHIND", f"{dev} is {behind} commit(s) behind {remote}: run `git pull` on {dev}"
-    if current != dev:
+    stack = stacking_base(repo) if mode != "base" else dev
+    if current != dev and current != stack:
         return "OTHER_BRANCH", f"you are on «{current}», not on {dev}"
     if mode == "base":
         files = repo.git("ls-tree", "-r", "--name-only", dev, check=False).splitlines()
@@ -57,6 +58,13 @@ def git_check(repo, mode):
                 ", ".join(extra[:10]) + more
     if not remote:
         return "NO_REMOTE", f"no remote for {dev}: cannot check whether it is up to date"
+    if current == stack != dev:
+        sremote = _remote_ref(repo, stack)
+        if sremote:
+            sbehind = int(repo.git("rev-list", "--count", f"{stack}..{sremote}", check=False) or 0)
+            if sbehind:
+                return "BEHIND", f"{stack} is {sbehind} commit(s) behind {sremote}: run `git pull` on {stack}"
+        return "OK", f"on «{stack}», the base recorded with `jflow.py base set` (requirements are cut from it), clean"
     return "OK", f"on {dev}, up to date and clean"
 
 
@@ -118,9 +126,53 @@ def branches_for(repo, id_, kind):
     return sorted((n, is_merged(n)) for n in names)
 
 
-def start_branch(repo, id_, slug, kind="feat"):
-    """Create the requirement's branch from the integration branch, or switch to an open one.
-    A requirement whose branch was already merged (reopened) gets a new one: -2, -3…"""
+# ---------- base branch ----------
+# The user may stack requirements on a branch of their own (a batch of fixes not merged in dev yet).
+# `base set` records it in the working folder; `branch` cuts from it and records, per branch, the base it
+# was cut from, so `spec diff`, `mr-text` and the verifier compare against it instead of dev.
+
+def _bases_path(repo):
+    return repo.tmp / "branch-bases.json"
+
+
+def _bases(repo):
+    import json
+    p = _bases_path(repo)
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def _save_bases(repo, data):
+    import json
+    _bases_path(repo).write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
+
+
+def stacking_base(repo):
+    """The branch new requirement branches are cut from: the one recorded with `base set`, or dev."""
+    return _bases(repo).get("_stack") or repo.integration_branch
+
+
+def set_stacking_base(repo, ref):
+    data = _bases(repo)
+    if ref in (None, "", repo.integration_branch):
+        data.pop("_stack", None)
+    else:
+        if not repo.git("rev-parse", "--verify", "--quiet", ref, check=False):
+            die(f"the branch «{ref}» does not exist")
+        data["_stack"] = ref
+    _save_bases(repo, data)
+    return stacking_base(repo)
+
+
+def base_of(repo, branch=None):
+    """The base a branch was cut from (recorded by `branch`), or dev."""
+    branch = branch or repo.git("rev-parse", "--abbrev-ref", "HEAD", check=False)
+    return _bases(repo).get(branch) or repo.integration_branch
+
+
+def start_branch(repo, id_, slug, kind="feat", from_=None):
+    """Create the requirement's branch from its base (`from_`, the base recorded with `base set`, or the
+    integration branch), or switch to an open one. A requirement whose branch was already merged
+    (reopened) gets a new one: -2, -3…"""
     if kind not in ("feat", "fix"):
         die("kind: feat | fix")
     base = f"{kind}/{int(id_)}-{slugify(slug, 40)}"
@@ -140,8 +192,16 @@ def start_branch(repo, id_, slug, kind="feat"):
     while name in taken:
         k += 1
         name = f"{base}-{k}"
-    repo.git("switch", "-c", name, repo.integration_branch)
-    return name, "new" if k == 1 else f"new (reopened {k})"
+    base_ref = from_ or stacking_base(repo)
+    if not repo.git("rev-parse", "--verify", "--quiet", base_ref, check=False):
+        die(f"the base branch «{base_ref}» does not exist")
+    repo.git("switch", "-c", name, base_ref)
+    if base_ref != repo.integration_branch:
+        data = _bases(repo)
+        data[name] = base_ref
+        _save_bases(repo, data)
+    how = "new" if k == 1 else f"new (reopened {k})"
+    return name, how if base_ref == repo.integration_branch else f"{how}, from {base_ref}"
 
 
 # ---------- MR/PR text ----------
@@ -149,7 +209,7 @@ def start_branch(repo, id_, slug, kind="feat"):
 def mr_text(repo, spec, branch, evidence_path=None, verdict_path=None, title=None):
     """Description of the MR/PR, from the specification in Jiku, the evidence and the verdict. Git text is
     always English; what it quotes from the specification stays in the product language."""
-    dev = repo.integration_branch
+    dev = base_of(repo, branch)
     title = title or spec.meta.get("title") or ""
     parts = [f"## #{spec.id} — {title}", "",
              f"Jiku requirement **#{spec.id}** ({spec.meta.get('type') or '—'}). Branch `{branch}` → `{dev}`.", ""]
@@ -172,8 +232,8 @@ def mr_text(repo, spec, branch, evidence_path=None, verdict_path=None, title=Non
     fixed = repo.tmp / f"corrected-{spec.id}.md"
     if fixed.exists() and fixed.read_text(encoding="utf-8").strip():
         parts += ["### Fixed along the way", "",
-                  "What was already built wrong according to the definition, in what this requirement touches, "
-                  "and was fixed with its test (see the rule in `/jflow-build`). Review it:", "",
+                  "Seen while working, outside the specification, and fixed here because it needed no decision "
+                  "(each one with its kind, its own commit and its test; see «On the way» in `/jflow-build`). Review it:", "",
                   fixed.read_text(encoding="utf-8").strip(), ""]
     shots = repo.root / "reports" / "screenshots" / str(spec.id)
     if shots.is_dir() and any(shots.iterdir()):

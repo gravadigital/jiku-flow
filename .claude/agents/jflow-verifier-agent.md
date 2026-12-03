@@ -54,7 +54,9 @@ python3 .claude/scripts/jflow.py def-check
 ```
 
 Run also the levels that close a requirement: `make up`, `make test-e2e`, `make down`, and
-`make test-perf` when a criterion proves an NFR by load.
+`make test-perf` when a criterion proves an NFR by load. End with `make down` whatever happens (also
+when a level fails), unless the stack was already up when you started (`make ps` or `docker compose ps`
+first): leave it as you found it, and stop any background command you started.
 
 Any failure is a finding.
 
@@ -122,23 +124,29 @@ guarantee is a broken guarantee, even if a retry hides it most of the time.
 
 **3b. What was decided in the implementation** — `$(python3 .claude/scripts/jflow.py workdir)/decided-{id}.md`
 lists what the implementation decided because the specification did not fix it. `/jflow-build`
-Rule 2 allows only its closed list of small things: texts the definition does not fix, order and
-presentation format, internal technical values, values whoever deploys configures (an environment
-variable documented, no invented value), requests with no effect. Each listed item that is on that
-list, proven by a test and — when it adds a row — in the definition with `Origin: #{id}`, is not a
-finding. A finding: anything listed that is large (a business rule or limit, an effect on what is in
-progress, security or permissions, what a stored value means, time, concurrency, a contradiction),
+Rule 2 (category 1) allows only what needs no choice between alternatives a person cares about: texts
+the definition does not fix, order and presentation format, internal technical values, values whoever
+deploys configures (an environment variable documented, no invented value), requests with no effect,
+and what has a single reasonable answer given by an engineering default, an established standard or
+consistency with what is built — a security *mechanism*, never a *policy*. Each listed item of that
+kind, proven by a test and — when it is observable — in the definition with `Origin: #{id}`, is not a
+finding. A finding: anything listed that needed a choice (a business rule or limit, an effect on what
+is in progress, a security policy or a permission, what a stored value means, time, concurrency, a
+user experience with real alternatives, a contradiction); a `(presentation)` line that is not a text,
+an order or a format (a failure, a refusal, a role, a code a client receives, a security mechanism);
 and any observable behavior the specification does not fix that is **not listed** — a silent
 decision.
 
 **4. Scope** — `git diff --stat {base}...HEAD`: nothing outside the requirement's scope (unrelated
 refactors, features nobody asked for, commented-out code, debug leftovers). For a direct change: it
-must not change anything documented (that would need a specification). The exception is the
-corrections on the way listed in the working folder's `corrected-{id}.md`: check each one meets all
-four conditions of `/jflow-build` Rule 2 — in what the requirement already changes, brings the
-product to the definition with no new behavior and no decision, no other service and no stored data,
-small — and has its test. A correction that fails one is a finding (it was scope creep), and so is a
-fix in the diff that is not listed.
+must not change anything documented (that would need a specification). The exception is what was
+fixed on the way, listed in the working folder's `corrected-{id}.md` with its kind: check each one
+against `/jflow-build` Rule 2, category 2 — it needed no choice between real alternatives, it holds
+none of the three brakes (a migration of stored data, a change an external integrator sees, a
+requirement of its own), its kind is the right one, it is in its own commit and it has its test (for
+a direct change, it also does not touch `_jflow/`). One that fails is a finding (it needed the user:
+it goes to Jiku), and so is a fix in the diff that is not listed. Points the brief says the user left
+as separate incidencias are not pending and not findings.
 
 **5. Engineering defaults** that the change touches — from `.claude/specs/engineering.md`:
 secrets not committed, input validated at the boundary with the Input defaults (every text field
@@ -212,16 +220,17 @@ Your final message is exactly this, and nothing else:
 (No findings, if the verdict is APPROVED.)
 
 ### Out of scope
-- **{kind 1–5}** — `{file:line}`: {what you saw, how to reproduce it, why it is not this change's}.
+- **{kind 1–5}** — `{file:line}`: {what you saw, how to reproduce it, why it is not this change's; whether it needs a choice of the user (which one) or holds a brake}.
 
 (None, if you saw nothing.)
 ```
 
 «Out of scope» is not optional and never a finding: what you see that is not this change's scope
-and the product must not lose (the kinds 1–5 of What Is Seen Out of Scope in
-`.claude/specs/jiku.md`): a bug in what is built, an intermittent test — also one that fails on
-`dev` without this branch (check it there before blaming the branch) —, a security risk, something
-postponed, the definition or tests out of date where this change does not touch. The skill that
-launched you records them in Jiku. Problems of the environment and opinions do not go here.
+and the product must not lose (the kinds of What Is Seen Out of Scope in `.claude/specs/jiku.md`): a
+bug in what is built, an intermittent test — also one that fails on `dev` without this branch (check
+it there before blaming the branch) —, a security risk, something postponed, the definition or tests
+out of date where this change does not touch. For each one say whether it needs a choice of the user
+(and which), or holds a brake: the skill that launched you fixes on the way what needs neither and
+records the rest in Jiku. Problems of the environment and opinions do not go here.
 
 APPROVED only with zero findings.

@@ -168,6 +168,105 @@ def scripts_language_roundtrip():
             check(added in sec, f"{lang}: CHANGELOG heading")
 
 
+@test
+def scripts_branch_base():
+    """`base set` makes new requirement branches start from a batch branch; git-check accepts standing on it;
+    `branch --from` overrides it; each branch remembers its base."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        sh("git branch -m dev && git switch -q -c fixes && "
+           "git -c user.email=t@t -c user.name=t commit -q --allow-empty -m batch", ws)
+        r = jflow(ws, "git-check", "--mode", "implement", ok=(0, 1))
+        check("OTHER_BRANCH" in r.stdout, f"on fixes without a base, git-check should say OTHER_BRANCH:\n{r.stdout}")
+        jflow(ws, "base", "set", "fixes")
+        r = jflow(ws, "git-check", "--mode", "implement", ok=(0, 1))
+        check("OTHER_BRANCH" not in r.stdout, f"on the recorded base, git-check still says OTHER_BRANCH:\n{r.stdout}")
+        r = jflow(ws, "branch", "5", "login fix")
+        check("from fixes" in r.stdout, f"branch was not cut from the base:\n{r.stdout}")
+        tip = sh("git rev-parse fixes", ws).stdout.strip()
+        check(sh("git merge-base HEAD fixes", ws).stdout.strip() == tip, "feat/5 does not start at fixes")
+        check("base of «feat/5-login-fix»: fixes" in jflow(ws, "base").stdout, "the branch does not remember its base")
+        sh("git switch -q fixes", ws)
+        r = jflow(ws, "branch", "6", "other", "--from", "dev")
+        check("from" not in r.stdout, f"--from dev should cut a plain branch:\n{r.stdout}")
+        check("base of «feat/6-other»: dev" in jflow(ws, "base").stdout, "--from dev is not remembered as dev")
+        sh("git switch -q fixes && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m 'fix: x (#41)'", ws)
+        probe = ("import sys; sys.path.insert(0, '.claude/scripts'); from jflowlib.repo import Repo; "
+                 "from jflowlib.spec import merged_in_integration as m; print(m(Repo('.'), 41), m(Repo('.'), 42))")
+        out = sh([sys.executable, "-c", probe], ws, {"TMPDIR": str(ws.parent / f"tmp-{ws.name}")}).stdout.split()
+        check(out == ["True", "False"], f"merged in the recorded base: expected #41 built and #42 not, got {out}")
+        jflow(ws, "base", "clear")
+        check("base for new branches: dev" in jflow(ws, "base").stdout, "base clear did not go back to dev")
+
+
+FAKE_DOCKER = """#!/usr/bin/env python3
+import json, os, sys
+p = os.environ["FAKE_DOCKER_STATE"]
+st = json.load(open(p))
+a = sys.argv[1:]
+if a[:2] == ["ps", "-a"]:
+    for c in st:
+        print(json.dumps({"ID": c["id"], "Names": c["name"], "State": c["state"], "CreatedAt": "now",
+                          "Labels": c.get("labels", "")}))
+elif a[:1] == ["rm"]:
+    st = [c for c in st if c["id"] != a[-1]]
+    json.dump(st, open(p, "w"))
+else:
+    sys.exit(1)
+"""
+
+
+@test
+def scripts_run_cleanup():
+    """run-end brings down what the run brought up, removes the repo's leftovers and reports the rest."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        state = Path(t) / "docker.json"
+        fake = Path(t) / "docker"
+        fake.write_text(FAKE_DOCKER, encoding="utf-8")
+        fake.chmod(0o755)
+        ours = f"com.docker.compose.project=x,com.docker.compose.project.working_dir={ws.resolve()}"
+        state.write_text(json.dumps([{"id": "other1", "name": "laverap-db", "state": "running"}]))
+        (ws / "Makefile").write_text(
+            "down:\n\tpython3 -c \"import json,os; p=os.environ['FAKE_DOCKER_STATE']; s=json.load(open(p)); "
+            "json.dump([c for c in s if not (c.get('ours') and c['state']=='running')], open(p,'w'))\"\n")
+        env = {"JFLOW_DOCKER": str(fake), "FAKE_DOCKER_STATE": str(state)}
+        run = lambda *args, ok=(0,): sh([sys.executable, ".claude/scripts/jflow.py", *args], ws,
+                                        dict(env, TMPDIR=str(Path(t) / "tmp")), ok)
+        (Path(t) / "tmp").mkdir()
+        check("the stack is down" in run("run-start", "7").stdout, "run-start did not see the stack down")
+        state.write_text(json.dumps([
+            {"id": "other1", "name": "laverap-db", "state": "running"},
+            {"id": "web1", "name": "x-web-1", "state": "running", "labels": ours, "ours": True},
+            {"id": "tdb1", "name": "x-testdb-1", "state": "exited", "labels": ours, "ours": True},
+            {"id": "new1", "name": "pg-ephemeral", "state": "running"}]))
+        r = run("run-end", "7", ok=(1,))
+        left = {c["id"] for c in json.loads(state.read_text())}
+        check(left == {"other1", "new1"}, f"run-end left {left}:\n{r.stdout}")
+        check("make down: ok" in r.stdout and "NOT OURS? pg-ephemeral" in r.stdout, f"unexpected report:\n{r.stdout}")
+        check("laverap" not in r.stdout, "a container that existed before the run was reported")
+        r = run("run-end", "7", "--not-ours", "new1")
+        check("as the run found it" in r.stdout, f"run-end with --not-ours is not clean:\n{r.stdout}")
+
+
+@test
+def scripts_spec_review():
+    """spec review summarizes a draft by ID and lists the decisions taken by best practice."""
+    from jflowlib import spec as S
+    sp = S.Spec(9, {
+        "scope": "## Includes\n\n- Cerrar sesión también en el proveedor\n\n## Excludes\n\n- Revocar el token (#12)\n",
+        "technicalSolution": "Resumen\n\n## Parameters\n\n| Change | Parameter | Value | Variable |\n|---|---|---|---|\n"
+                             "| add | Intervalo | 30 s | KEYS_INTERVAL |\n\n## Decisions\n\n"
+                             "| Type | ID | Topic | Decision | Rejected | Reason | Affects |\n|---|---|---|---|---|---|---|\n"
+                             "| new | DEC-40 | Logout | POST al proveedor | GET | Lo pide OIDC (propuesto) | ACC-13 |\n"
+                             "| new | DEC-41 | Alcance | Los cuatro botones | Solo el gestor | Lo dijo el usuario | ACC-13 |\n",
+        "acceptanceCriteria": "| Change | ID | Criterion |\n|---|---|---|\n| add | ACC-20 | a |\n| modify | ACC-13 | b |\n"})
+    text = S.review(sp, "/tmp/spec-9.md")
+    check("add ACC-20; modify ACC-13; remove none" in text, f"criteria line wrong:\n{text}")
+    check("DEC-40: POST al proveedor" in text and "DEC-41: Los" not in text, f"best-practice list wrong:\n{text}")
+    check("Revocar el token (#12)" in text and "Intervalo (add)" in text, f"left out / parameters wrong:\n{text}")
+
+
 # ---------- install and update ----------
 
 def remote(tmp, version, change=None):

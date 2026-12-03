@@ -7,6 +7,39 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Fewer questions.** `/jflow-spec` asks only what is the user's — scope, business rules, who can do
+  what, the effect on existing data, real choices of time, concurrency or user experience, and
+  contradictions — and decides what engineering defaults, established standards or what is already
+  built settle, marked «(proposed)» and listed in the review. `/jflow-build` decides what has one
+  reasonable answer (also how a security rule works, never who may do what), writes it to the
+  specification in Jiku, and no longer asks about the requirement's state when its specification is
+  ready.
+- **The specification's review is a minimal summary and one confirmation**, from the new
+  `jflow.py spec review`.
+- **What needs no decision is fixed on the way.** `/jflow-build` and `/jflow-fix` fix, in the same branch
+  and each in its own commit with its test, what they see outside the specification and needs no
+  choice: errors against the definition, intermittent tests, test infrastructure, traceability, small
+  security problems (commented on the requirement being worked on). Only what needs the user's
+  definition, or is too big, goes to Jiku: one incidencia per subject, saying first what it needs.
+- **Every question can be left for later.** Each question of `/jflow-spec`, `/jflow-build` and
+  `/jflow-fix` offers «Leave it as a separate incidencia and continue»: the point is recorded in Jiku
+  with what was found and the options, and the work goes on without it.
+- **A batch branch as base.** `jflow.py base set {branch}` makes new requirement branches start from it
+  (`branch --from` for one), and `spec diff`, the MR text and the verifier compare against it.
+
+### Added
+
+- **`jflow.py run-start` / `run-end`**: `/jflow-build`, `/jflow-fix` and `/jflow-product-brownfield`
+  leave the machine as they found it — they bring down what they brought up and remove the containers
+  they created; the verifier always ends with `make down`.
+
+### Fixed
+
+- **`jflow.py --root` with a relative path** no longer uses a different working folder from the one the
+  skills see, so drafts and recorded bases are found.
+
 ## [1.0.1] - 2026-11-27
 
 ### Added

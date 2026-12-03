@@ -124,7 +124,7 @@ described, not imposed on an existing schema).
 11. **ABORT if the definition exists** - The product is already adopted or bootstrapped; except when
     resuming an adoption on its own branch (Step 0)
 12. **Deterministic work through `jflow.py`** - `git-check`, `init-project`, `jiku`, `branch`,
-    `workdir`, `conformance`, `def-index`, `def-testing`, `def-check`, `coverage`
+    `workdir`, `conformance`, `def-index`, `def-testing`, `def-check`, `coverage`, `run-start`, `run-end`
 
 ## Execution
 
@@ -228,7 +228,8 @@ the product shows as they are):
 Do not invent: what is not in the code does not exist.
 ```
 
-**1.2 Baseline**, while the subagents work. Before changing anything, run the commands the repository
+**1.2 Baseline**, while the subagents work. First `jflow.py run-start {id}` (what runs on the machine
+now; Step 7 leaves it as it was). Before changing anything, run the commands the repository
 already has (its `package.json` scripts, Makefiles, CI jobs, README instructions): install, build,
 lint, typecheck and tests, service by service, the way its CI does. Infrastructure the tests need is
 started the way the repository documents. Write `baseline.md` to the working folder: each command, its
@@ -508,7 +509,8 @@ Coverage by ID: {x}/{y} (the earlier tests carry no IDs).
 
 Write the MR/PR description to `mr-{id}.md` in the working folder: the corrections (the code fixed for
 an existing test, each one), the security incidencias, a pointer to the adoption report, coverage and
-the verification. Report the same to the user, with the path.
+the verification. Stop every background task you started and run `jflow.py run-end {id}` (as
+`/jflow-build` Rule 10 says; also when the adoption stops). Report the same to the user, with the path.
 
 ## Output
 

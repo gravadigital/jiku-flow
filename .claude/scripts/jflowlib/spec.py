@@ -474,6 +474,43 @@ def _check_postponed(spec, add):
 
 
 def merged_in_integration(repo, id_):
-    """A requirement counts as built when the integration branch has commits that name it: (#id)."""
-    out = repo.git("log", repo.integration_branch, "--oneline", "-E", f"--grep=\\(#{int(id_)}\\)", check=False)
-    return bool(out.strip())
+    """A requirement counts as built when the integration branch — or the base the current branch was cut
+    from, or the base recorded with `base set` (a batch not merged in dev yet) — has commits that name
+    it: (#id)."""
+    from .workflow import base_of, stacking_base
+    refs = dict.fromkeys([repo.integration_branch, base_of(repo), stacking_base(repo)])
+    for ref in refs:
+        out = repo.git("log", ref, "--oneline", "-E", f"--grep=\\(#{int(id_)}\\)", check=False)
+        if out.strip():
+            return True
+    return False
+
+
+PROPOSED_RE = re.compile(r"\((?:proposed|propuesto)\)\s*\.?\s*$", re.I)
+
+
+def review(spec, path):
+    """The minimal summary of a draft for the user's single review (`spec review`): what will be written
+    to Jiku, by ID, and what the agent decided without asking. Structure in English; the agent says it in
+    the user's language. Returns the text."""
+    crit, _ = spec.criteria()
+    by = {"add": [], "modify": [], "remove": []}
+    for c in crit:
+        by.setdefault(value(c.get("Change")) or "add", []).append(c["ID"])
+    decs = spec.decisions()
+    new = [d.get("ID", "").strip() for d in decs if value(d.get("Type")) == "new"]
+    rev = [d.get("ID", "").strip() for d in decs if value(d.get("Type")) == "reverts"]
+    proposed = [f"{d.get('ID', '').strip()}: {d.get('Decision', '').strip()}" for d in decs
+                if PROPOSED_RE.search(d.get("Reason", "") or "")]
+    params = [f"{p.get('Parameter', '').strip()} ({value(p.get('Change'))})" for p in spec.parameters()]
+    excludes = [x.strip(" -*").strip() for x in spec._h2("scope").get("Excludes", []) if x.strip(" -*").strip()]
+    first = next((x.strip(" -*").strip() for x in spec._h2("scope").get("Includes", []) if x.strip(" -*").strip()), "—")
+    j = lambda xs: ", ".join(x for x in xs if x) or "none"
+    lines = [f"Draft: {path}", "",
+             f"- Scope: {first}",
+             f"- Criteria: {len(crit)} — add {j(by['add'])}; modify {j(by['modify'])}; remove {j(by['remove'])}",
+             f"- Decisions: new {j(new)}; reverted {j(rev)}",
+             f"- Parameters: {j(params)}",
+             f"- Decided by best practice (reason «(proposed)», the user can object): {j(proposed)}",
+             f"- Left out: {j(excludes)}"]
+    return "\n".join(lines)

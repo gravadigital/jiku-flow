@@ -102,7 +102,7 @@ contains.
    Push only at the close, after the verifier approves
 8. **Deterministic work through `jflow.py`** - `git-check`, `discovery-check`, `jiku fetch`,
    `spec draft`, `spec check`, `spec push`, `branch`, `jiku state`, `def-base`, `def-index`, `def-check`,
-   `coverage`, `evidence`, `mr-text`, `jiku comment`, `out-of-scope`
+   `coverage`, `evidence`, `mr-text`, `jiku comment`, `out-of-scope`, `run-start`, `run-end`
 9. **Do NOT dump content in chat** - Report progress in one line per step
 
 ## Execution
@@ -179,6 +179,7 @@ specification changed in Jiku since the draft started; then show the user and me
 
 ```bash
 python3 .claude/scripts/jflow.py branch {id} base-product
+python3 .claude/scripts/jflow.py run-start {id}     # what runs now: Step 7 leaves it as it was
 python3 .claude/scripts/jflow.py jiku state {id} desarrollo
 ```
 
@@ -298,7 +299,7 @@ product: Make, Compose, CI, observability, monitoring, guides, .env.example, sec
 - Every round, approved or not, add its «Out of scope» items to your list, with anything you
   saw yourself, and record the list at close (also when you stop) with
   `jflow.py out-of-scope {id} --skill jflow-product-scaffold`, as the [Jiku spec](.claude/specs/jiku.md)
-  says (What Is Seen Out of Scope): one incidencia for all of it, each security risk apart.
+  says (What Is Seen Out of Scope): one incidencia per subject, each starting with what it needs.
 - **APPROVED** → save its verdict (the whole message) to
   `$(python3 .claude/scripts/jflow.py workdir)/verdict-{id}.md`, for the MR and the comment.
 - **REJECTED** → fix every finding, prove it again, and launch a new verifier with the previous
@@ -324,6 +325,13 @@ was recorded out of scope (`jflow.py out-of-scope {id} --list`) — and send it:
 
 ```bash
 python3 .claude/scripts/jflow.py jiku comment {id} --file $(python3 .claude/scripts/jflow.py workdir)/jiku-comment-{id}.md
+```
+
+Stop every background task you started and leave the machine as you found it (also when you stop),
+as `/jflow-build` Rule 10 says:
+
+```bash
+python3 .claude/scripts/jflow.py run-end {id}
 ```
 
 Report to the user:

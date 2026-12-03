@@ -25,13 +25,14 @@ the context on every run), and makes the deterministic half testable without a m
 | `transcribe.py` | Reading a closed discovery into a model of the whole product |
 | `plan.py` | The initial plan: one requirement draft per part, the base requirement, `plan-check` |
 | `definition.py` | The definition: model, generated indexes, `def-check`, `next-id`, `load` |
-| `spec.py` | The specification of a requirement: parse, draft, `spec check` |
-| `diff.py` | What is left to do: the specification against the branch's definition and tests |
+| `spec.py` | The specification of a requirement: parse, draft, `spec check`, `spec review` |
+| `diff.py` | What is left to do: the specification against the branch's definition and tests, and the base's definition against the branch's |
 | `jiku.py` | Jiku through its CLI (`jiku`), with a dry-run mode |
 | `evidence.py` | Coverage by ID and evidence from JUnit reports |
 | `visual.py` | Screens of a design package paired with screenshots |
 | `conformance.py` | Mechanical checks of a repository against the adoption minimum and the defaults |
-| `workflow.py` | Git checks, branches, MR text, release, changelog, project setup, status |
+| `workflow.py` | Git checks, the base branch (`base`), branches, MR text, release, changelog, project setup, status |
+| `run.py` | What a run leaves running: the container snapshot of `run-start` and the cleanup of `run-end` |
 | `install.py` | Install and update, with the manifest |
 | `lang.py` | Structural names in English and Spanish |
 | `md.py`, `repo.py` | Markdown tables and sections, minimal YAML; repository layout and configuration |
@@ -152,8 +153,12 @@ Jiku. The adoption has no round limit; what survives three fixes becomes a quest
 | `next-id` reserves IDs against the open specifications in Jiku | Two requirements specified in parallel would otherwise take the same new ID |
 | Each part of the initial plan contains only what it can build alone (`plan-check` P1) | A part that cites what a later part adds cannot be built or tested alone, and merging it would document unbuilt behaviour |
 | Every write to Jiku reads first; hand edits are not overwritten | People edit requirements in Jiku; a regenerated draft or a stale push must not erase their work |
-| The implementation decides small gaps, asks large ones, and writes the answer to the specification | Small gaps (texts, ordering, internal values) would stall the run; business rules, security, data meaning and concurrency must not be decided silently |
-| What is seen out of scope goes to Jiku (`out-of-scope`) | Bugs and follow-ups found during a run were otherwise lost in a report nobody reads |
+| Spec and build ask only what needs a choice a person cares about; what a default, a standard or consistency settles is decided, marked `(proposed)` or listed, and the answers go to the specification | Asking what has one reasonable answer wears the user out and stalls the run; business rules, security policy, data meaning, time, concurrency and user experience must not be decided silently |
+| Every question offers «Leave it as a separate incidencia and continue» | A point the user cannot decide yet should not block the rest; recorded at once with its context, it is not lost |
+| What is seen outside the specification and needs no choice is fixed on the way (own commit, test, kind), unless a brake holds: stored-data migration, a change an integrator sees, a requirement of its own | Sending trivial fixes to Jiku left a queue nobody picks up; the brakes keep hidden requirements out, and the verifier checks each fix |
+| Only what needs the user goes to Jiku (`out-of-scope`), one incidencia per subject, starting with «Needs your definition» or «Too big for #id» | Bugs and follow-ups found during a run were otherwise lost; an incidencia mixing subjects cannot be specified or closed on its own |
+| `run-start` / `run-end` around every build, fix and adoption; the verifier ends with `make down` | Long unattended runs left stacks, containers and test data behind; a snapshot lets the cleanup remove only what the run created |
+| A base branch recorded once (`base set`), remembered per branch | A batch stacked on a branch not merged in `dev` would otherwise ask every run and be compared against the wrong base |
 | Adoption brings the repo to a minimum without changing product logic; only security bugs go to Jiku | The goal is a product ready to specify and build; flooding Jiku with mixed bugs, improvements and conventions made it unusable |
 | No stack catalog; the agent researches current official docs | A catalog goes stale; the user fixes the language and the agent decides the rest with a recorded reason |
 | `_jflow/` with an underscore | Dot-folders are ignored by many search tools; agents need to find it |

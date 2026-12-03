@@ -426,6 +426,9 @@ def c_spec(a, repo):
             print(f"specification of #{a.id} written to Jiku and marked ready")
             return 0
         return 1
+    if a.op == "review":
+        print(S.review(S.load_draft(repo, a.id), S.draft_path(repo, a.id)))
+        return 0
     if a.op == "show":
         sp = get_spec(repo, a.id, a.source)
         print(S.render_draft(sp, repo.language))
@@ -451,9 +454,32 @@ def c_git_check(a, repo):
 
 
 def c_branch(a, repo):
-    name, how = W.start_branch(repo, a.id, a.slug, a.kind)
+    name, how = W.start_branch(repo, a.id, a.slug, a.kind, from_=a.from_)
     print(f"branch {name} ({how})")
     return 0
+
+
+def c_base(a, repo):
+    if a.op == "set":
+        if not a.ref:
+            die("base set {branch}")
+        print(f"base: {W.set_stacking_base(repo, a.ref)} — new requirement branches are cut from it")
+    elif a.op == "clear":
+        print(f"base: {W.set_stacking_base(repo, None)} — new requirement branches are cut from it")
+    else:
+        cur = repo.git("rev-parse", "--abbrev-ref", "HEAD", check=False)
+        print(f"base for new branches: {W.stacking_base(repo)}\nbase of «{cur}»: {W.base_of(repo, cur)}")
+    return 0
+
+
+def c_run(a, repo):
+    from jflowlib import run as R
+    if a.cmd == "run-start":
+        print(R.start(repo, a.id))
+        return 0
+    clean, lines = R.end(repo, a.id, a.not_ours or ())
+    print("\n".join(lines))
+    return 0 if clean else 1
 
 
 # ---------- tests and evidence ----------
@@ -733,8 +759,8 @@ def main(argv=None):
     s.add_argument("--source", choices=("jiku", "draft"), default="jiku")
     s.add_argument("--overview", action="store_true")
 
-    s = cmd("spec", c_spec, "specification of a requirement: draft, check, push, show, diff, order, amend")
-    s.add_argument("op", choices=("draft", "check", "push", "show", "diff", "order", "amend"))
+    s = cmd("spec", c_spec, "specification of a requirement: draft, check, review, push, show, diff, order, amend")
+    s.add_argument("op", choices=("draft", "check", "review", "push", "show", "diff", "order", "amend"))
     s.add_argument("--dry", action="store_true", help="amend: show the criteria without writing to Jiku")
     s.add_argument("id", type=int)
     s.add_argument("--source", choices=("jiku", "draft"), default="jiku")
@@ -747,6 +773,15 @@ def main(argv=None):
     s.add_argument("id", type=int)
     s.add_argument("slug")
     s.add_argument("--kind", choices=("feat", "fix"), default="feat")
+    s.add_argument("--from", dest="from_", help="cut it from this branch instead of the recorded base (`base`) or dev")
+    s = cmd("base", c_base, "the branch new requirement branches are cut from (a batch not merged in dev yet)")
+    s.add_argument("op", choices=("show", "set", "clear"), nargs="?", default="show")
+    s.add_argument("ref", nargs="?")
+    s = cmd("run-start", c_run, "records the containers that exist before a run (at its start)")
+    s.add_argument("id", type=int)
+    s = cmd("run-end", c_run, "leaves the machine as run-start found it: make down, removes what the run created")
+    s.add_argument("id", type=int)
+    s.add_argument("--not-ours", nargs="*", help="containers created during the run that belong to another project")
 
     s = cmd("coverage", c_coverage, "which IDs have a test that names them")
     s.add_argument("id", nargs="?", type=int)
