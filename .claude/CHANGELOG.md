@@ -7,6 +7,29 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-03
+
+### Added
+
+- **The specification draft lists the allowed values** of its tables in the product language
+  («agrega | modifica | elimina», «nueva | revierte | respeta»…).
+- **`jflow.py clean-clone`** (run the checks on what git has) and **`jflow.py moved-paths`** (every place
+  that still names a folder the branch moved), used by the adoption and its verifier. Only one clean clone is kept, and `run-end` removes it.
+- **The installer lists what in `.claude/` is not jiku flow** — your skills, or what a previous framework
+  left, including hooks in `settings.json` that still run on every session —, without removing it.
+- **`jflow.py def-check --requirement {id}`** checks, before the verifier, what it rejected most often:
+  the `x-origin` of every operation the branch changed, the end-to-end tests it added named in
+  `testing.md`, and — to check by hand — failure conditions missing from `x-failure` and flows that
+  name a changed operation.
+- **A verdict says which commit it verified** («Verified at»), and `mr-text` warns when code changed
+  after it.
+- **Every skill knows from the start which language to talk in** (`jflow.py lang` in its pre-loaded
+  context), and says every message, question and option in it instead of copying the English
+  templates.
+- **`jflow.py run-start` / `run-end`**: `/jflow-build`, `/jflow-fix` and `/jflow-product-brownfield`
+  leave the machine as they found it — they bring down what they brought up and remove the containers
+  they created; the verifier always ends with `make down`.
+
 ### Changed
 
 - **Build and fix never change another repository.** What a requirement needs from outside goes first
@@ -18,8 +41,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   carries it to the version and to its final message.
 - **Two modes for running the product**: `make up` uses the identity provider and external systems of
   `.env`; the fake issuer and the fakes live only in the `test` profile that `make test-e2e` brings up.
-  The minimum adds a healthcheck per service, `make up` waiting for them and host ports from `.env`;
-  `conformance` checks them.
+  **The adoption minimum adds a healthcheck per service, `make up` waiting for them and host ports from
+  `.env`**: `conformance` now marks them in products adopted before.
 - **The adoption** asks what to do with the documentation the repository already has (ADRs always
   become decisions), updates every guide that tells how to start, test, deploy or contribute, proves
   the minimum on a clean clone, asks when a row of the minimum contradicts a decision taken on purpose,
@@ -47,27 +70,6 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with what was found and the options, and the work goes on without it.
 - **A batch branch as base.** `jflow.py base set {branch}` makes new requirement branches start from it
   (`branch --from` for one), and `spec diff`, the MR text and the verifier compare against it.
-
-### Added
-
-- **The specification draft lists the allowed values** of its tables in the product language
-  («agrega | modifica | elimina», «nueva | revierte | respeta»…).
-- **`jflow.py clean-clone`** (run the checks on what git has) and **`jflow.py moved-paths`** (every place
-  that still names a folder the branch moved), used by the adoption and its verifier. Only one clean clone is kept, and `run-end` removes it.
-- **The installer lists what in `.claude/` is not jiku flow** — your skills, or what a previous framework
-  left, including hooks in `settings.json` that still run on every session —, without removing it.
-- **`jflow.py def-check --requirement {id}`** checks, before the verifier, what it rejected most often:
-  the `x-origin` of every operation the branch changed, the end-to-end tests it added named in
-  `testing.md`, and — to check by hand — failure conditions missing from `x-failure` and flows that
-  name a changed operation.
-- **A verdict says which commit it verified** («Verified at»), and `mr-text` warns when code changed
-  after it.
-- **Every skill knows from the start which language to talk in** (`jflow.py lang` in its pre-loaded
-  context), and says every message, question and option in it instead of copying the English
-  templates.
-- **`jflow.py run-start` / `run-end`**: `/jflow-build`, `/jflow-fix` and `/jflow-product-brownfield`
-  leave the machine as they found it — they bring down what they brought up and remove the containers
-  they created; the verifier always ends with `make down`.
 
 ### Fixed
 
@@ -135,6 +137,7 @@ First public release.
 - **Engineering defaults** for every product: OpenTelemetry, health endpoints with version and
   dependencies, RFC 9457 errors, graceful shutdown, JUnit reports, an end-to-end test per entry point.
 
-[Unreleased]: https://github.com/gravadigital/jiku-flow/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/gravadigital/jiku-flow/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/gravadigital/jiku-flow/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/gravadigital/jiku-flow/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/gravadigital/jiku-flow/releases/tag/v1.0.0
