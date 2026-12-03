@@ -250,6 +250,18 @@ def scripts_run_cleanup():
 
 
 @test
+def scripts_lang():
+    """lang tells the skill the product language before any user text, and that templates are not copied."""
+    with tempfile.TemporaryDirectory() as t:
+        out = jflow(product(Path(t) / "es", "turnero", language="es"), "lang").stdout
+        check("Product language: es (Spanish)" in out and "never copied" in out, f"es:\n{out}")
+        out = jflow(product(Path(t) / "en", "turnero", language="en"), "lang").stdout
+        check("in English" in out, f"en:\n{out}")
+        out = jflow(product(Path(t) / "none", "turnero"), "lang").stdout
+        check("No project yet" in out, f"no project:\n{out}")
+
+
+@test
 def scripts_spec_review():
     """spec review summarizes a draft by ID and lists the decisions taken by best practice."""
     from jflowlib import spec as S

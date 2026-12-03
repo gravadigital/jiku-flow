@@ -72,6 +72,10 @@ described, not imposed on an existing schema).
 
 ## Pre-loaded Context
 
+### Language
+
+!`python3 .claude/scripts/jflow.py lang 2>/dev/null || echo "Talk to the user in the language they write in"`
+
 ### Product Definition Check
 
 !`ls _jflow/prd/ 2>/dev/null || echo "NO_PRD_FOUND"`
@@ -83,7 +87,7 @@ described, not imposed on an existing schema).
 ## CRITICAL RULES
 
 1. **Language** - Talk to the user in the language they write in (the product language until they write in their own words; with no project yet, the language of the request): the messages and questions quoted
-   below are templates, said in that language. What people of the product read (Jiku, README, `docs/`
+   below are templates, said in that language (the options of every question too: never copied in English). What people of the product read (Jiku, README, `docs/`
    with the adoption report, CHANGELOG, texts and errors the product shows) is in the product language
    (`language` in `_jflow/project.yaml`, Spanish when unset). Commits, MR/PR text, branch names and new
    test names always English; code and `AGENTS.md` English, identifiers as they are in the code. The
@@ -247,7 +251,7 @@ a third-party API, a definition such as which environment to point at): write th
 to paste a secret in the chat.
 
 ```
-AskUserQuestion: "To bring the product up with `make up` it needs {list: variable — what it is}. They
+AskUserQuestion (in the user's language, options too): "To bring the product up with `make up` it needs {list: variable — what it is}. They
 are already in `.env.example`. Will you fill them in `.env`?"
 Options: "Done, they are in .env" / "I don't have them yet"
 ```
@@ -267,7 +271,7 @@ Ask only what is the user's:
   `.env.example` and the steps to create them in the README draft.
 
 ```
-AskUserQuestion: "To test {entry} end to end, {role or system} cannot be replaced by a fake one: {why,
+AskUserQuestion (in the user's language, options too): "To test {entry} end to end, {role or system} cannot be replaced by a fake one: {why,
 in one sentence}. It needs {list: variable — what it is}; the steps are in the README. Will you create
 them and fill them in `.env`?"
 Options: "Done, they are in .env" / "I don't have them yet"
@@ -279,7 +283,7 @@ Each such choice becomes a technical decision (`DEC-T`) in Step 4, with the user
 evidence either way, an odd rule, an asymmetry). Up to four per `AskUserQuestion`, one after another:
 
 ```
-AskUserQuestion: "{current behavior, in one business sentence}. Is it on purpose?"
+AskUserQuestion (in the user's language, options too): "{current behavior, in one business sentence}. Is it on purpose?"
 Options:
 - "On purpose" — it stays as a decision; the reason, in the note if you want
 - "It is a mistake" — it goes to the report as a bug (to Jiku, if it is a security one)
@@ -290,7 +294,7 @@ A behavior marked as security in the surveys (point 15) that may still be on pur
 risk and its own options, never mixed with the others:
 
 ```
-AskUserQuestion: "{current behavior, in one business sentence}. It is a security risk: {what it exposes
+AskUserQuestion (in the user's language, options too): "{current behavior, in one business sentence}. It is a security risk: {what it exposes
 or allows, in one sentence}. Is it on purpose?"
 Options:
 - "On purpose" — it stays as a decision, with the risk in its reason; it does not go to Jiku

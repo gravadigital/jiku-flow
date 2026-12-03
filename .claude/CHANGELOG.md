@@ -31,6 +31,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Every skill knows from the start which language to talk in** (`jflow.py lang` in its pre-loaded
+  context), and says every message, question and option in it instead of copying the English
+  templates.
 - **`jflow.py run-start` / `run-end`**: `/jflow-build`, `/jflow-fix` and `/jflow-product-brownfield`
   leave the machine as they found it — they bring down what they brought up and remove the containers
   they created; the verifier always ends with `make down`.

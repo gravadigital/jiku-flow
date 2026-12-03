@@ -163,6 +163,7 @@ are printed, not sent. Reads always go to Jiku.
 
 | Command | What it does |
 |---|---|
+| `lang` | The language a skill talks to the user in, for its pre-loaded context: the product language until the user writes, and that every quoted message, question and option is said in it, never copied in English |
 | `lang-terms [--grep TEXT]` | The structural names of the documents people read, in English and Spanish (from `jflowlib/lang.py`), and the product language in effect. `--grep` filters them. See [Language](language.md) |
 
 ## Other scripts

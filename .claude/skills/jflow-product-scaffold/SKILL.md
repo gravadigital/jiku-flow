@@ -66,6 +66,10 @@ contains.
 
 ## Pre-loaded Context
 
+### Language
+
+!`python3 .claude/scripts/jflow.py lang 2>/dev/null || echo "Talk to the user in the language they write in"`
+
 ### Discovery State
 
 !`grep -H "^status:" _jflow/discovery/*.md 2>/dev/null || echo "NO_DISCOVERY"`
@@ -77,7 +81,7 @@ contains.
 ## CRITICAL RULES
 
 1. **Language** - Talk to the user in the language they write in (the product language until they write in their own words; with no project yet, the language of the request): the messages quoted below are
-   templates, said in that language. What people of the product read (Jiku, README, `docs/`, CHANGELOG,
+   templates, said in that language (the options of every question too: never copied in English). What people of the product read (Jiku, README, `docs/`, CHANGELOG,
    texts and errors the product shows) is in the product language (`language` in
    `_jflow/project.yaml`, Spanish when unset). Commits, MR/PR text, branch names and test names always
    English; code, identifiers and `AGENTS.md` English. The definition: structure English, content in

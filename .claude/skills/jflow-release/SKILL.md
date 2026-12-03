@@ -46,6 +46,10 @@ pushed; a comment on every requirement released.
 
 ## Pre-loaded Context
 
+### Language
+
+!`python3 .claude/scripts/jflow.py lang 2>/dev/null || echo "Talk to the user in the language they write in"`
+
 ### Repository
 
 !`ls _jflow/project.yaml 2>/dev/null || echo "NO_PRODUCT"`
@@ -53,7 +57,7 @@ pushed; a comment on every requirement released.
 ## CRITICAL RULES
 
 1. **Language** - Talk to the user in the language they write in (the product language until they write in their own words; with no project yet, the language of the request): the messages quoted below are
-   templates, said in that language. The CHANGELOG and everything written to Jiku are in the product
+   templates, said in that language (the options of every question too: never copied in English). The CHANGELOG and everything written to Jiku are in the product
    language (`language` in `_jflow/project.yaml`, Spanish when unset); commits and tags always English.
    See [Language](.claude/specs/language.md)
 2. **Only in a product repository** - ABORT if there is no `_jflow/project.yaml` (in the jiku flow

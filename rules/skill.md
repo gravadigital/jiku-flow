@@ -80,6 +80,9 @@ argument-hint: "[jiku-requirement-id]"   # only when the user knows what to pass
 Only lightweight checks (`ls`, `grep -H "^status:"`, `git status --porcelain | head`). Never `cat` a
 document: read it at runtime when the step needs it.
 
+Every skill pre-loads `### Language` with `` !`python3 .claude/scripts/jflow.py lang` ``: the model sees the
+language it talks in before the English templates, and does not copy them.
+
 ---
 
 ## Autonomous and interactive skills

@@ -61,13 +61,18 @@ user-facing behavior goes through.
 
 ## Pre-loaded Context
 
+### Language
+
+!`python3 .claude/scripts/jflow.py lang 2>/dev/null || echo "Talk to the user in the language they write in"`
+
 ### Product Definition
 
 !`ls _jflow/prd/ 2>/dev/null | head -3 || echo "NO_PRD_FOUND"`
 
 ## CRITICAL RULES
 
-1. **Language** - Talk to the user in the language they write in (the product language until they write in their own words; with no project yet, the language of the request). Everything written to Jiku (the
+1. **Language** - Talk to the user in the language they write in (the product language until they write in their own words; with no project yet, the language of the request); every message, question and option quoted below is a
+   template, said in that language, never copied in English. Everything written to Jiku (the
    specification, comments) in the product language (`language` in `_jflow/project.yaml`, Spanish when
    unset); the specification's structure is the one `spec draft` writes (Spanish for Spanish, English
    otherwise). Identifiers in English. See [Language](.claude/specs/language.md)

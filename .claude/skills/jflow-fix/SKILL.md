@@ -51,13 +51,18 @@ Anything bigger is `/jflow-spec {id}` + `/jflow-build {id}`.
 
 ## Pre-loaded Context
 
+### Language
+
+!`python3 .claude/scripts/jflow.py lang 2>/dev/null || echo "Talk to the user in the language they write in"`
+
 ### Working Tree
 
 !`git status --porcelain 2>/dev/null | head -5; git rev-parse --abbrev-ref HEAD 2>/dev/null`
 
 ## CRITICAL RULES
 
-1. **Language** - Talk to the user in the language they write in (the product language until they write in their own words; with no project yet, the language of the request). Everything written to Jiku (the
+1. **Language** - Talk to the user in the language they write in (the product language until they write in their own words; with no project yet, the language of the request); every message, question and option quoted below is a
+   template, said in that language, never copied in English. Everything written to Jiku (the
    task, the comment, the incidencia) in the product language (`language` in `_jflow/project.yaml`,
    Spanish when unset). Commits, the MR/PR text, branch names and test names always in English; code,
    identifiers and `AGENTS.md` in English. See [Language](.claude/specs/language.md)

@@ -701,6 +701,25 @@ def c_install(a, repo):
     return 0
 
 
+LANG_NAMES = {"es": "Spanish", "en": "English", "pt": "Portuguese", "fr": "French", "it": "Italian", "de": "German"}
+
+
+def c_lang(a, repo):
+    """The language a skill talks in, for its pre-loaded context: the model sees it before the English
+    templates of the skill and does not copy them."""
+    if repo.config_path.exists():
+        code = repo.language
+        name = LANG_NAMES.get(code, code)
+        print(f"Product language: {code} ({name}). Talk to the user in the language they write in; until they "
+              f"write in their own words, in {name}. Every message, question and option this skill quotes is a "
+              f"template written in English: say it in that language, never copied.")
+    else:
+        print("No project yet (_jflow/project.yaml): talk to the user in the language of their request. Every "
+              "message, question and option this skill quotes is a template written in English: say it in that "
+              "language, never copied.")
+    return 0
+
+
 def c_lang_terms(a, repo):
     from jflowlib.lang import TERMS
     rows = [[en, es] for en, es in TERMS.items() if en != es and not a.grep or a.grep and
@@ -822,6 +841,7 @@ def main(argv=None):
     s.add_argument("--dry", action="store_true", help="only show what would change")
     s.add_argument("--verbose", action="store_true", help="also list new and updated files")
 
+    cmd("lang", c_lang, "the language a skill talks to the user in (for its pre-loaded context)")
     s = cmd("lang-terms", c_lang_terms, "the structural names of the documents people read, in English and Spanish")
     s.add_argument("--grep", help="only the names that contain this text")
 

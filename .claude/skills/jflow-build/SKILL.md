@@ -64,13 +64,18 @@ contracts, security, observability, monitoring, Make, git, guides.
 
 ## Pre-loaded Context
 
+### Language
+
+!`python3 .claude/scripts/jflow.py lang 2>/dev/null || echo "Talk to the user in the language they write in"`
+
 ### Working Tree
 
 !`git status --porcelain 2>/dev/null | head -5; git rev-parse --abbrev-ref HEAD 2>/dev/null`
 
 ## CRITICAL RULES
 
-1. **Language** - Talk to the user in the language they write in (the product language until they write in their own words; with no project yet, the language of the request). Everything written to Jiku and the
+1. **Language** - Talk to the user in the language they write in (the product language until they write in their own words; with no project yet, the language of the request); every message, question and option quoted below is a
+   template, said in that language, never copied in English. Everything written to Jiku and the
    documents for people (`README.md`, `docs/`, `CHANGELOG.md`) in the product language (`language` in
    `_jflow/project.yaml`, Spanish when unset); the definition with its structure in English and its
    content in the product language. Commits, the MR/PR text, branch names and test names always in
@@ -337,7 +342,7 @@ you decide while building, what is on the way you fix (both listed), and only ca
 after another), so the user answers once and the rest of the run needs nobody:
 
 ```
-AskUserQuestion (in the user's language): "{what the specification does not fix, in one business
+AskUserQuestion (in the user's language, options too): "{what the specification does not fix, in one business
 sentence}: {why it matters}."
 Options:
 - "{your proposal} (Recommended)" — {what is written in the specification}
