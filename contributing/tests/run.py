@@ -44,7 +44,8 @@ def check(cond, msg):
 
 
 def sh(cmd, cwd, env=None, ok=(0,)):
-    e = dict(os.environ, JFLOW_JIKU_DRY_RUN="1", GIT_CONFIG_GLOBAL="/dev/null", **(env or {}))
+    e = dict(os.environ, JFLOW_JIKU_DRY_RUN="1", GIT_CONFIG_GLOBAL="/dev/null", PYTHONDONTWRITEBYTECODE="1",
+             **(env or {}))
     r = subprocess.run(cmd, cwd=cwd, shell=isinstance(cmd, str), capture_output=True, text=True, env=e)
     if ok is not None and r.returncode not in ok:
         raise Fail(f"`{cmd}` exited {r.returncode}\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
