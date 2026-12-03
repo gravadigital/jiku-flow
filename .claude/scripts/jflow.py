@@ -683,6 +683,29 @@ def c_branches(a, repo):
     return 0 if ok else 1
 
 
+def c_clean_clone(a, repo):
+    dest, ignored = W.clean_clone(repo)
+    print(f"clean clone of {repo.git('rev-parse', '--short', 'HEAD')}: {dest}")
+    print("Run the checks there (`make check`, `make up`…): what fails there and works here is a file git does "
+          "not have.")
+    if ignored:
+        print("\nIgnored by git here, and not build output (does the product need any of them?):")
+        print("\n".join(f"- {f}" for f in ignored[:30]) + ("\n- …" if len(ignored) > 30 else ""))
+    return 0
+
+
+def c_moved_paths(a, repo):
+    moves, hits = W.moved_paths(repo)
+    if not moves:
+        print(f"no folder moved between {W.base_of(repo)} and HEAD")
+        return 0
+    print("Moved: " + ", ".join(f"{o} → {n}" for o, n in moves.items()))
+    for old, where, text in hits:
+        print(f"OLD PATH {old} in {where}: {text}")
+    print(f"{len(hits)} references to an old path" if hits else "no reference to an old path is left")
+    return 1 if hits else 0
+
+
 def c_workdir(a, repo):
     print(repo.tmp)
     return 0
@@ -880,6 +903,8 @@ def main(argv=None):
     s = cmd("lang-terms", c_lang_terms, "the structural names of the documents people read, in English and Spanish")
     s.add_argument("--grep", help="only the names that contain this text")
 
+    cmd("clean-clone", c_clean_clone, "a clone of HEAD in the working folder, to run the checks on what git has")
+    cmd("moved-paths", c_moved_paths, "the folders this branch moved and every place that still names the old path")
     cmd("workdir", c_workdir, "working folder of the repo (system temp): drafts, MR, comments")
 
     s = cmd("jiku", c_jiku, "Jiku: fetch, state, comment, task, new, list")

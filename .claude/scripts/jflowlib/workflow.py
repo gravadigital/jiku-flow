@@ -532,3 +532,69 @@ def status(repo, jiku_rows):
     if groups["To release"]:
         groups["To release"].append("→ `/jflow-release`")
     return groups
+
+
+# ---------- what a clean clone and a move leave behind ----------
+
+IGNORED_OK = re.compile(r"(^|/)(node_modules|dist|build|\.next|\.astro|coverage|reports|\.venv|__pycache__|"
+                        r"target|\.dart_tool|\.turbo|\.cache|tmp)(/|$)|(^|/)\.env$|\.log$|\.pyc$")
+
+
+def clean_clone(repo):
+    """A clone of the current commit in the working folder: what git has, nothing else. Returns (path,
+    [ignored files of the working copy that are not build output — candidates for something the product
+    needs and git does not have])."""
+    sha = repo.git("rev-parse", "HEAD")
+    dest = repo.tmp / f"clean-{sha[:12]}"
+    if dest.exists():
+        shutil.rmtree(dest)
+    r = subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", str(repo.root), str(dest)], capture_output=True, text=True)
+    if r.returncode != 0:
+        die(f"git clone failed: {r.stderr.strip()}")
+    subprocess.run(["git", "checkout", "--quiet", sha], cwd=dest, capture_output=True, text=True)
+    ignored = repo.git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", check=False).splitlines()
+    return dest, [f for f in ignored if f and not IGNORED_OK.search(f)]
+
+
+def _rename_prefixes(old, new):
+    """The folder a rename moved, with the first folder they share: ('api/', 'services/api/') for
+    api/src/x.ts → services/api/src/x.ts; ('apps/web/', 'services/web/') for apps/web/a.ts → services/web/a.ts."""
+    a, b = old.split("/"), new.split("/")
+    k = 0
+    while k < min(len(a), len(b)) and a[-1 - k] == b[-1 - k]:
+        k += 1
+    if k == 0 or k == len(a) == len(b):
+        return None
+    keep = 1 if k >= 2 else 0  # the first shared folder makes the old path specific
+    pa, pb = a[:len(a) - k + keep], b[:len(b) - k + keep]
+    if not pa or not pb or pa == pb:
+        return None
+    return "/".join(pa) + "/", "/".join(pb) + "/"
+
+
+def moved_paths(repo):
+    """The folders this branch moved, and every place outside history that still names the old path.
+    Returns ({old: new}, [(old, file:line, text)])."""
+    base = base_of(repo)
+    moves = {}
+    for line in repo.git("diff", "-M", "--name-status", f"{base}...HEAD", check=False).splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[0].startswith("R"):
+            pre = _rename_prefixes(parts[1], parts[2])
+            if pre and pre[0] and pre[1] and pre[0] != pre[1]:
+                moves.setdefault(pre[0], pre[1])
+    # keep the shortest old folders: apps/api/ covers apps/api/src/
+    olds = sorted(moves, key=len)
+    moves = {o: moves[o] for o in olds if not any(o != p and o.startswith(p) for p in olds)}
+    hits = []
+    for old, new in moves.items():
+        bare = old.rstrip("/")
+        pat = re.compile(r"(?:^|(?<=[\s'\"`(=:,\[])|(?<=\./))" + re.escape(bare) + r"(?=/|[^\w.-]|$)")
+        out = repo.git("grep", "-n", "-I", "-F", bare, "--", ".", ":!CHANGELOG.md", ":!**/CHANGELOG.md", ":!.claude",
+                       check=False)
+        for row in out.splitlines():
+            where, _, text = row.partition(":")
+            ln, _, text = text.partition(":")
+            if pat.search(text.replace(new.rstrip("/"), "")):
+                hits.append((old, f"{where}:{ln}", text.strip()[:140]))
+    return moves, hits

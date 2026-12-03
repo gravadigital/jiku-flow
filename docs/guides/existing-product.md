@@ -35,14 +35,22 @@ pending.
      provider, it asks for test identities (one per role) in `.env`, with the steps to create them;
    - behaviors that may be on purpose or a mistake: «on purpose» becomes a recorded decision, «a
      mistake» a bug, «I don't know» an open question in the report. Security risks are asked apart, and
-     both «a mistake» and «I don't know» go to Jiku as an incidencia.
+     both «a mistake» and «I don't know» go to Jiku as an incidencia;
+   - what to do with the documentation the repository already has (ADRs, old requests or stories, a
+     `documentation/` folder): by default what the definition covers goes and the rest stays; ADRs
+     always become decisions;
+   - a row of the minimum that contradicts a decision taken on purpose, if any.
 5. **Brings the repository to the jiku flow minimum** without changing what the product does:
    services in `services/` (moved with `git mv`, history kept), a `Makefile`, Docker Compose that brings
    everything up with `make up` (schema created by the migrations from an empty database),
    `.env.example`, tests against the Compose database with JUnit reports, CI running `make`, and
    **everything needed to test end to end**: test identities, replacements for external systems, and
    one test per entry of the product (every screen and every interface a service exposes) passing
-   against `make up`. Everything that worked in the baseline must still work. The one change in
+   against the product up. `make up` uses your real identity provider and external systems from
+   `.env`; the fakes live only in the `test` profile that `make test-e2e` brings up. Every service has a
+   healthcheck, `make up` waits for them, and host ports come from `.env`, so it runs next to other
+   projects. It proves all of it on a clean clone (`jflow.py clean-clone`), so nothing depends on a file
+   git does not have. Everything that worked in the baseline must still work. The one change in
    behavior allowed: an existing test that fails is fixed in the code — the test states what the
    product must do.
 6. **Writes the definition of what exists today**, as it is: blocks, domain, contracts, schema,
@@ -50,13 +58,15 @@ pending.
    only what has evidence of being on purpose, or what you confirmed. It never invents requirements
    the code does not implement.
 7. **Writes the guides:** `README.md` (or completes the existing one), the operations guide, the
-   `AGENTS.md` files and the **adoption report** (`docs/adoption.md`; `docs/operacion.md` and
+   `AGENTS.md` files, every other guide that tells how to start, test, deploy or contribute (updated to
+   the moved paths and new commands: `jflow.py moved-paths` finds none left) and the **adoption report** (`docs/adoption.md`; `docs/operacion.md` and
    `docs/adopcion.md` when the product language is Spanish).
 8. **Verifies.** The verifier checks the definition against the code in both directions, that the
    minimum holds by running the commands, and that nothing regressed. Claude fixes and verifies again
    until it approves.
 9. **Closes.** Pushes the branch, leaves the MR text, and writes to Jiku only one **incidencia per
-   security bug** and a comment on the adoption requirement.
+   security bug** — each saying which rows of the definition document it today, so it goes through
+   `/jflow-spec` — and a comment on the adoption requirement.
 
 If it asks for something you do not have yet (a credential, say), you can stop the adoption: what is
 done stays committed, and `/jflow-product-brownfield {id}` resumes from where it stopped once you have
@@ -67,11 +77,14 @@ it.
 The adoption report lists everything else that was seen, for you to decide on:
 
 - the baseline and the corrections made;
-- bugs that are not security bugs, with a suggested severity;
+- bugs that are not security bugs, one behavior each, with a suggested severity — each can become an
+  incidencia of its own;
 - behaviors left to confirm;
 - jiku flow defaults the product does not follow (error format, observability, identifiers…), with the
   effort to adopt them;
-- other suggested improvements.
+- other suggested improvements;
+- what other repositories or installations must change because of the adoption (a deploy repository
+  that reads moved paths, renamed or new variables).
 
 None of it is in Jiku. What you want to act on, create as a requirement and take through `/jflow-spec`,
 or `/jflow-fix` if it is small. The report is a record of that day; it is not kept up to date.

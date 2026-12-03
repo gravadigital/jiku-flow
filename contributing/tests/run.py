@@ -408,6 +408,70 @@ def scripts_similar_open():
     check([r["id"] for r, _ in near] == [667], f"similar: {near}")
 
 
+COMPOSE = """services:
+  db:
+    image: postgres:16
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready"]
+  api:
+    build: services/api
+    ports:
+      - "${API_PORT:-3000}:3000"
+  fake-issuer:
+    image: x
+    profiles: [test]
+"""
+
+
+@test
+def scripts_compose_conformance():
+    """conformance reads Compose: services without a healthcheck, fixed host ports, make up without --wait."""
+    from jflowlib.conformance import compose_services
+    svcs = compose_services(COMPOSE)
+    check(svcs["db"]["healthcheck"] and not svcs["api"]["healthcheck"], f"healthchecks: {svcs}")
+    check(svcs["db"]["ports"] == ["5432:5432"] and svcs["api"]["ports"] == ["${API_PORT:-3000}:3000"], f"ports: {svcs}")
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        (ws / "docker-compose.yml").write_text(COMPOSE, encoding="utf-8")
+        (ws / "Makefile").write_text("up:\n\tdocker compose up -d\n", encoding="utf-8")
+        out = jflow(ws, "conformance").stdout
+        check("without one: api, fake-issuer" in out, f"healthcheck row:\n{out}")
+        check("fixed: db (5432:5432)" in out, f"ports row:\n{out}")
+        check("does not use `docker compose up --wait`" in out, f"wait row:\n{out}")
+
+
+@test
+def scripts_clean_clone_and_moved_paths():
+    """clean-clone has only what git has and names the ignored files; moved-paths finds old paths left."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        sh("git branch -m dev", ws)
+        (ws / ".gitignore").write_text("*.sql\n", encoding="utf-8")
+        (ws / "db").mkdir()
+        (ws / "db" / "schema.sql").write_text("create table x();\n", encoding="utf-8")
+        (ws / "apps" / "api").mkdir(parents=True)
+        (ws / "apps" / "api" / "main.ts").write_text("export {}\n", encoding="utf-8")
+        (ws / "README.md").write_text("Run `cd apps/api && npm start`. The API answers at /apps/api/ too.\n",
+                                      encoding="utf-8")
+        commit(ws, "base")
+        r = jflow(ws, "clean-clone")
+        dest = Path(re.search(r": (/\S+)", r.stdout).group(1))
+        check(not (dest / "db" / "schema.sql").exists() and (dest / "README.md").exists(), "the clone is not clean")
+        check("db/" in r.stdout, f"the ignored file is not named:\n{r.stdout}")
+        jflow(ws, "branch", "3", "move")
+        sh("mkdir -p services && git mv apps/api services/api", ws)
+        commit(ws, "move")
+        r = jflow(ws, "moved-paths", ok=(1,))
+        check("apps/api/ → services/api/" in r.stdout and "README.md:1" in r.stdout, f"old path not found:\n{r.stdout}")
+        (ws / "README.md").write_text("Run `cd services/api && npm start`. The API answers at /apps/api/ too.\n",
+                                      encoding="utf-8")
+        commit(ws, "fix readme")
+        r = jflow(ws, "moved-paths")
+        check("no reference to an old path is left" in r.stdout, f"a URL path was taken as an old path:\n{r.stdout}")
+
+
 @test
 def scripts_lang():
     """lang tells the skill the product language before any user text, and that templates are not copied."""
@@ -486,7 +550,10 @@ def install_keeps_the_users_claude():
             "permissions": {"allow": ["Bash(npm:*)"]}, "model": "opus",
             "hooks": {"Stop": [{"matcher": "", "hooks": [{"type": "command", "command": "echo hi"}]}]}}))
         (c / "CLAUDE.md").write_text("# Mine\n\nBe nice.\n")
-        install(p, rem)
+        out = install(p, rem)
+        out = out.stdout if hasattr(out, "stdout") else str(out)
+        check("Not jiku flow" in out and "skills/: mine" in out and "echo hi" in out,
+              f"the installer does not list what is not jiku flow:\n{out[-1500:]}")
         s = json.loads((c / "settings.json").read_text())
         check(s.get("model") == "opus" and "Bash(npm:*)" in s["permissions"]["allow"], "user settings lost")
         check(any(h["command"] == "echo hi" for e in s["hooks"]["Stop"] for h in e["hooks"]), "user hook lost")

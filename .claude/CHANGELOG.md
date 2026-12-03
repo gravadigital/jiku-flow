@@ -9,6 +9,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Two modes for running the product**: `make up` uses the identity provider and external systems of
+  `.env`; the fake issuer and the fakes live only in the `test` profile that `make test-e2e` brings up.
+  The minimum adds a healthcheck per service, `make up` waiting for them and host ports from `.env`;
+  `conformance` checks them.
+- **The adoption** asks what to do with the documentation the repository already has (ADRs always
+  become decisions), updates every guide that tells how to start, test, deploy or contribute, proves
+  the minimum on a clean clone, asks when a row of the minimum contradicts a decision taken on purpose,
+  writes one behavior per suspected bug and a section on the impact outside the repository, and says in
+  each security incidencia which rows document it today.
 - **The verifier no longer approves with a failure it did not reproduce on the base branch**, runs only
   what changed in a rejected later round (the full run is still needed to approve), and each round is a
   new verifier, never the previous one resumed.
@@ -34,6 +43,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`jflow.py clean-clone`** (run the checks on what git has) and **`jflow.py moved-paths`** (every place
+  that still names a folder the branch moved), used by the adoption and its verifier.
+- **The installer lists what in `.claude/` is not jiku flow** — your skills, or what a previous framework
+  left, including hooks in `settings.json` that still run on every session —, without removing it.
 - **`jflow.py def-check --requirement {id}`** checks, before the verifier, what it rejected most often:
   the `x-origin` of every operation the branch changed, the end-to-end tests it added named in
   `testing.md`, and — to check by hand — failure conditions missing from `x-failure` and flows that

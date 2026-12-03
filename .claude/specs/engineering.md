@@ -125,6 +125,12 @@ completes it, every requirement that adds an entry, a role or an integration add
   (a user or machine user per role) go in `.env`, named in `.env.example` and in the README, with a
   technical decision (`DEC-T`) that says why. Either way, the tests get their identities with no one
   in the loop.
+- **Two modes, never mixed.** `make up` brings the product up as whoever runs it would use it: the
+  identity provider and the external systems of `.env` (the real ones, or the local versions when
+  `.env` points there). The fake issuer and the fakes live only in the `test` profile, which `make
+  test-e2e` brings up (and down, when it brought it up). No address of a provider or an external system
+  is written in the code, Compose or the frontends: always a variable, with its default in
+  `.env.example` and its use in the README.
 - **Other external systems**: Mailpit for SMTP, a fake server or a container for an API, the local
   version when there is one (S3 → MinIO). A real sandbox only with credentials in `.env` and a
   technical decision.
@@ -398,11 +404,11 @@ the adoption report and become work only if the user decides so.
 | M2 | Root `Makefile` and one per service with every target of the table above. A level with no tests yet exits 0, except `test-e2e` (M9) | The skills and the verifier run `make check`, `make test-e2e`, `make up` |
 | M3 | `make test` writes JUnit XML to `reports/junit/{service}-{level}.xml` | `jflow.py coverage` and `evidence` read them |
 | M4 | `.env.example` with every variable of every service and safe defaults; `.env` and `reports/` git-ignored | Starting the product from a clone |
-| M5 | `docker-compose.yml`: `make up` brings up the whole product from a clean clone — every service, its database with its schema built by the migrations from an empty database, broker, storage, Mailpit. An external dependency with no local version (an identity provider, a third-party API) is configured by `.env` variables that the README explains how to obtain | `/jflow-build` exercises the change with `make up`; the end-to-end tests run against it |
+| M5 | `docker-compose.yml`: `make up` brings up the whole product from a clean clone — every service, its database with its schema built by the migrations from an empty database, broker, storage, Mailpit. An external dependency with no local version (an identity provider, a third-party API) is configured by `.env` variables that the README explains how to obtain; the fake issuer and the fakes only in the `test` profile (two modes). Every service has a healthcheck and `make up` returns only when all are healthy (`docker compose up --wait`); every port published on the host comes from a variable of `.env` with its default (`${DATABASE_PORT:-5432}:5432`), so two products run side by side | `/jflow-build` exercises the change with `make up`; the end-to-end tests run against it |
 | M6 | `make check` passes, without external services or credentials: integration tests against the database of Compose with the migrations applied, external systems faked at the boundary | The verifier rejects any failure: a red suite blocks every requirement |
 | M7 | CI runs the fast part of `make check` through `make` | The same check locally and in CI |
 | M8 | Guides (`README.md`, the operations guide, `AGENTS.md` files), contracts in `_jflow/apis/`, the integration branch | What every skill reads |
-| M9 | `prd/architecture/testing.md` complete (no `{{fill: …}}` markers), and everything it needs to run: the fake issuer or the test identities of every role, the replacement of every external system, the test data. `make test-e2e` runs, against `make up`, at least one end-to-end test per entry (its main path) and passes | Every requirement proves its entries end to end; without this, `/jflow-build` cannot |
+| M9 | `prd/architecture/testing.md` complete (no `{{fill: …}}` markers), and everything it needs to run: the fake issuer or the test identities of every role, the replacement of every external system, the test data. `make test-e2e` runs, against the product up (in the `test` profile when it uses the fake issuer or the fakes), at least one end-to-end test per entry (its main path) and passes | Every requirement proves its entries end to end; without this, `/jflow-build` cannot |
 
 `jflow.py conformance` marks which of its checks belong to the minimum.
 
