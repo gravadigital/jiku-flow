@@ -7,6 +7,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-03
+
+### Fixed
+
+- **The release of 1.1.0 is published on GitHub**: a test that failed only where Python writes bytecode
+  stopped its release workflow. No change for products: 1.1.1 has the same skills and scripts as 1.1.0.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added
@@ -137,7 +144,8 @@ First public release.
 - **Engineering defaults** for every product: OpenTelemetry, health endpoints with version and
   dependencies, RFC 9457 errors, graceful shutdown, JUnit reports, an end-to-end test per entry point.
 
-[Unreleased]: https://github.com/gravadigital/jiku-flow/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/gravadigital/jiku-flow/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/gravadigital/jiku-flow/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/gravadigital/jiku-flow/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/gravadigital/jiku-flow/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/gravadigital/jiku-flow/releases/tag/v1.0.0
