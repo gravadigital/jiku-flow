@@ -7,6 +7,86 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Build and fix never change another repository.** What a requirement needs from outside goes first
+  in the MR, under «Before merging», and in the Jiku comment; if nothing can be met without it, it is
+  asked.
+- **Notes for existing installations.** What a requirement asks of whoever deploys (a new variable,
+  configuration of the identity provider, another component's version) goes under its own heading of
+  the unreleased CHANGELOG section; `def-check --requirement` reminds it (R5) and `/jflow-release`
+  carries it to the version and to its final message.
+- **Two modes for running the product**: `make up` uses the identity provider and external systems of
+  `.env`; the fake issuer and the fakes live only in the `test` profile that `make test-e2e` brings up.
+  The minimum adds a healthcheck per service, `make up` waiting for them and host ports from `.env`;
+  `conformance` checks them.
+- **The adoption** asks what to do with the documentation the repository already has (ADRs always
+  become decisions), updates every guide that tells how to start, test, deploy or contribute, proves
+  the minimum on a clean clone, asks when a row of the minimum contradicts a decision taken on purpose,
+  writes one behavior per suspected bug and a section on the impact outside the repository, and says in
+  each security incidencia which rows document it today.
+- **The verifier no longer approves with a failure it did not reproduce on the base branch**, runs only
+  what changed in a rejected later round (the full run is still needed to approve), and each round is a
+  new verifier, never the previous one resumed.
+- **Fewer questions.** `/jflow-spec` asks only what is the user's — scope, business rules, who can do
+  what, the effect on existing data, real choices of time, concurrency or user experience, and
+  contradictions — and decides what engineering defaults, established standards or what is already
+  built settle, marked «(proposed)» and listed in the review. `/jflow-build` decides what has one
+  reasonable answer (also how a security rule works, never who may do what), writes it to the
+  specification in Jiku, and no longer asks about the requirement's state when its specification is
+  ready.
+- **The specification's review is a minimal summary and one confirmation**, from the new
+  `jflow.py spec review`.
+- **What needs no decision is fixed on the way.** `/jflow-build` and `/jflow-fix` fix, in the same branch
+  and each in its own commit with its test, what they see outside the specification and needs no
+  choice: errors against the definition, intermittent tests, test infrastructure, traceability, small
+  security problems (commented on the requirement being worked on). Only what needs the user's
+  definition, or is too big, goes to Jiku: one incidencia per subject, saying first what it needs.
+- **Every question can be left for later.** Each question of `/jflow-spec`, `/jflow-build` and
+  `/jflow-fix` offers «Leave it as a separate incidencia and continue»: the point is recorded in Jiku
+  with what was found and the options, and the work goes on without it.
+- **A batch branch as base.** `jflow.py base set {branch}` makes new requirement branches start from it
+  (`branch --from` for one), and `spec diff`, the MR text and the verifier compare against it.
+
+### Added
+
+- **The specification draft lists the allowed values** of its tables in the product language
+  («agrega | modifica | elimina», «nueva | revierte | respeta»…).
+- **`jflow.py clean-clone`** (run the checks on what git has) and **`jflow.py moved-paths`** (every place
+  that still names a folder the branch moved), used by the adoption and its verifier. Only one clean clone is kept, and `run-end` removes it.
+- **The installer lists what in `.claude/` is not jiku flow** — your skills, or what a previous framework
+  left, including hooks in `settings.json` that still run on every session —, without removing it.
+- **`jflow.py def-check --requirement {id}`** checks, before the verifier, what it rejected most often:
+  the `x-origin` of every operation the branch changed, the end-to-end tests it added named in
+  `testing.md`, and — to check by hand — failure conditions missing from `x-failure` and flows that
+  name a changed operation.
+- **A verdict says which commit it verified** («Verified at»), and `mr-text` warns when code changed
+  after it.
+- **Every skill knows from the start which language to talk in** (`jflow.py lang` in its pre-loaded
+  context), and says every message, question and option in it instead of copying the English
+  templates.
+- **`jflow.py run-start` / `run-end`**: `/jflow-build`, `/jflow-fix` and `/jflow-product-brownfield`
+  leave the machine as they found it — they bring down what they brought up and remove the containers
+  they created; the verifier always ends with `make down`.
+
+### Fixed
+
+- **A commit that names several requirements** («(#672, #673)») counts for each of them in the release,
+  the CHANGELOG and the dependency checks.
+- **`evidence` needs the requirement id** (a direct change no longer shares `evidence-0.md` with every
+  other), leaves out JUnit reports from before the branch started, and says when there are uncommitted
+  changes. Options are no longer accepted abbreviated (`--id` for `--ids`).
+- **`mr-text` never overwrites an MR text written by hand** (the adoption's), unless `--force`.
+- **`spec check` refuses a decision whose «Affects» names an ID that does not exist or a local criterion**
+  (`S20`), instead of `def-check` finding it after the build.
+- **`def-check` follows `$ref` to shared responses** and refuses response keys such as `x-error-403`.
+- **`out-of-scope` no longer creates duplicates**: it lists the open requirements that look alike and
+  creates only with `--new`; `/jflow-spec` also searches the requirements in Análisis.
+- **«Specification: ready» lost by an edit in Jiku** after `spec push` is restored with
+  `jflow.py spec mark-ready`, when the fields are unchanged; `/jflow-build` tries it before stopping.
+- **`jflow.py --root` with a relative path** no longer uses a different working folder from the one the
+  skills see, so drafts and recorded bases are found.
+
 ## [1.0.1] - 2026-11-27
 
 ### Added

@@ -74,12 +74,13 @@ that pick libraries or tools).
 
 | Kind | Rule |
 |---|---|
-| Interactive (`jflow-product-discover`, `jflow-spec`, `jflow-release`) | The user decides every rule; what is written is confirmed with `AskUserQuestion` |
-| Autonomous (`jflow-product-scaffold`, `jflow-product-brownfield`, `jflow-build`, `jflow-fix`) | Only the git and state checks at the start may ask; after that, never ask about the process. They end with `jflow-verifier-agent` and are done only on APPROVED |
+| Interactive (`jflow-product-discover`, `jflow-spec`, `jflow-release`) | The user decides every choice that is theirs; what a default or a standard settles is decided and shown, marked `(proposed)`; what is written is confirmed with `AskUserQuestion` |
+| Autonomous (`jflow-product-scaffold`, `jflow-product-brownfield`, `jflow-build`, `jflow-fix`) | Only the git and state checks at the start may ask; after that, never ask about the process, and ask a gap only when it needs a choice between real alternatives. They end with `jflow-verifier-agent` and are done only on APPROVED, and leave the machine as they found it (`jflow.py run-start` / `run-end`) |
 | Read-only (`jflow-status`) | Never writes, in the repository or in Jiku |
 
 Every skill that works on a requirement checks git (`jflow.py git-check`) and the requirement's Jiku
-state at the start, and warns and asks when they are not the expected ones.
+state at the start; it warns, and asks only when there is a real choice. Every question a skill asks
+the user about the requirement offers «Leave it as a separate incidencia and continue».
 
 ## Pre-injection
 

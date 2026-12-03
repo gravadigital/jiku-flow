@@ -168,6 +168,392 @@ def scripts_language_roundtrip():
             check(added in sec, f"{lang}: CHANGELOG heading")
 
 
+@test
+def scripts_branch_base():
+    """`base set` makes new requirement branches start from a batch branch; git-check accepts standing on it;
+    `branch --from` overrides it; each branch remembers its base."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        sh("git branch -m dev && git switch -q -c fixes && "
+           "git -c user.email=t@t -c user.name=t commit -q --allow-empty -m batch", ws)
+        r = jflow(ws, "git-check", "--mode", "implement", ok=(0, 1))
+        check("OTHER_BRANCH" in r.stdout, f"on fixes without a base, git-check should say OTHER_BRANCH:\n{r.stdout}")
+        jflow(ws, "base", "set", "fixes")
+        r = jflow(ws, "git-check", "--mode", "implement", ok=(0, 1))
+        check("OTHER_BRANCH" not in r.stdout, f"on the recorded base, git-check still says OTHER_BRANCH:\n{r.stdout}")
+        r = jflow(ws, "branch", "5", "login fix")
+        check("from fixes" in r.stdout, f"branch was not cut from the base:\n{r.stdout}")
+        tip = sh("git rev-parse fixes", ws).stdout.strip()
+        check(sh("git merge-base HEAD fixes", ws).stdout.strip() == tip, "feat/5 does not start at fixes")
+        check("base of «feat/5-login-fix»: fixes" in jflow(ws, "base").stdout, "the branch does not remember its base")
+        sh("git switch -q fixes", ws)
+        r = jflow(ws, "branch", "6", "other", "--from", "dev")
+        check("from" not in r.stdout, f"--from dev should cut a plain branch:\n{r.stdout}")
+        check("base of «feat/6-other»: dev" in jflow(ws, "base").stdout, "--from dev is not remembered as dev")
+        sh("git switch -q fixes && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m 'fix: x (#41)'", ws)
+        probe = ("import sys; sys.path.insert(0, '.claude/scripts'); from jflowlib.repo import Repo; "
+                 "from jflowlib.spec import merged_in_integration as m; print(m(Repo('.'), 41), m(Repo('.'), 42))")
+        out = sh([sys.executable, "-c", probe], ws, {"TMPDIR": str(ws.parent / f"tmp-{ws.name}")}).stdout.split()
+        check(out == ["True", "False"], f"merged in the recorded base: expected #41 built and #42 not, got {out}")
+        jflow(ws, "base", "clear")
+        check("base for new branches: dev" in jflow(ws, "base").stdout, "base clear did not go back to dev")
+
+
+FAKE_DOCKER = """#!/usr/bin/env python3
+import json, os, sys
+p = os.environ["FAKE_DOCKER_STATE"]
+st = json.load(open(p))
+a = sys.argv[1:]
+if a[:2] == ["ps", "-a"]:
+    for c in st:
+        print(json.dumps({"ID": c["id"], "Names": c["name"], "State": c["state"], "CreatedAt": "now",
+                          "Labels": c.get("labels", "")}))
+elif a[:1] == ["rm"]:
+    st = [c for c in st if c["id"] != a[-1]]
+    json.dump(st, open(p, "w"))
+else:
+    sys.exit(1)
+"""
+
+
+@test
+def scripts_run_cleanup():
+    """run-end brings down what the run brought up, removes the repo's leftovers and reports the rest."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        state = Path(t) / "docker.json"
+        fake = Path(t) / "docker"
+        fake.write_text(FAKE_DOCKER, encoding="utf-8")
+        fake.chmod(0o755)
+        ours = f"com.docker.compose.project=x,com.docker.compose.project.working_dir={ws.resolve()}"
+        state.write_text(json.dumps([{"id": "other1", "name": "laverap-db", "state": "running"}]))
+        (ws / "Makefile").write_text(
+            "down:\n\tpython3 -c \"import json,os; p=os.environ['FAKE_DOCKER_STATE']; s=json.load(open(p)); "
+            "json.dump([c for c in s if not (c.get('ours') and c['state']=='running')], open(p,'w'))\"\n")
+        env = {"JFLOW_DOCKER": str(fake), "FAKE_DOCKER_STATE": str(state)}
+        run = lambda *args, ok=(0,): sh([sys.executable, ".claude/scripts/jflow.py", *args], ws,
+                                        dict(env, TMPDIR=str(Path(t) / "tmp")), ok)
+        (Path(t) / "tmp").mkdir()
+        check("the stack is down" in run("run-start", "7").stdout, "run-start did not see the stack down")
+        state.write_text(json.dumps([
+            {"id": "other1", "name": "laverap-db", "state": "running"},
+            {"id": "web1", "name": "x-web-1", "state": "running", "labels": ours, "ours": True},
+            {"id": "tdb1", "name": "x-testdb-1", "state": "exited", "labels": ours, "ours": True},
+            {"id": "new1", "name": "pg-ephemeral", "state": "running"}]))
+        r = run("run-end", "7", ok=(1,))
+        left = {c["id"] for c in json.loads(state.read_text())}
+        check(left == {"other1", "new1"}, f"run-end left {left}:\n{r.stdout}")
+        check("make down: ok" in r.stdout and "NOT OURS? pg-ephemeral" in r.stdout, f"unexpected report:\n{r.stdout}")
+        check("laverap" not in r.stdout, "a container that existed before the run was reported")
+        r = run("run-end", "7", "--not-ours", "new1")
+        check("as the run found it" in r.stdout, f"run-end with --not-ours is not clean:\n{r.stdout}")
+
+
+CONTRACT = """openapi: 3.1.0
+info:
+  title: api
+  version: 1.0.0
+paths:
+  /logins:
+    post:
+      operationId: login
+      x-requirements: [ACC-01]
+      x-origin: '{origin}'
+      responses:
+        '200':
+          description: ok
+"""
+
+
+@test
+def scripts_def_check_requirement():
+    """def-check --requirement: a new operation without x-origin '#id' and a new e2e test testing.md does not
+    name are observations; fixed, they are gone."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        jflow(ws, "init-project", "--project-id", "1", "--instance", "dev", "--dry-run-jiku")
+        jflow(ws, "def-base")
+        sh("git branch -m dev && git add -A && git -c user.email=t@t -c user.name=t commit -q -m base", ws)
+        jflow(ws, "branch", "9", "login")
+        api = ws / "_jflow" / "apis" / "api.openapi.yaml"
+        api.parent.mkdir(parents=True, exist_ok=True)
+        api.write_text(CONTRACT.format(origin="initial"), encoding="utf-8")
+        e2e = ws / "services" / "api" / "e2e" / "login.spec.ts"
+        e2e.parent.mkdir(parents=True)
+        e2e.write_text("test('[ACC-01] logs in', () => {})\n", encoding="utf-8")
+        sh("git add -A && git -c user.email=t@t -c user.name=t commit -q -m work", ws)
+        out = jflow(ws, "def-check", "--requirement", "9", ok=(0, 1)).stdout
+        check("[R1]" in out and "login is new" in out, f"no R1 for the new operation:\n{out}")
+        check("[R3] services/api/e2e/login.spec.ts" in out, f"no R3 for the new e2e test:\n{out}")
+        api.write_text(CONTRACT.format(origin="#9"), encoding="utf-8")
+        tm = ws / "_jflow" / "prd" / "architecture" / "testing.md"
+        tm.parent.mkdir(parents=True, exist_ok=True)
+        tm.write_text((tm.read_text(encoding="utf-8") if tm.exists() else "") + "\nLogin: `login.spec.ts`\n",
+                      encoding="utf-8")
+        out = jflow(ws, "def-check", "--requirement", "9", ok=(0, 1)).stdout
+        check("[R1]" not in out and "[R3]" not in out, f"R1/R3 still there after fixing:\n{out}")
+
+
+@test
+def scripts_verdict_staleness():
+    """The MR text warns when the verdict does not cover HEAD: no «Verified at», or code changed after it."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        sh("git add -A && git -c user.email=t@t -c user.name=t commit -q -m product", ws)
+        head = sh("git rev-parse HEAD", ws).stdout.strip()
+        probe = ("import sys; sys.path.insert(0, '.claude/scripts'); from jflowlib.repo import Repo; "
+                 "from jflowlib.workflow import verdict_staleness as v; print(repr(v(Repo('.'), sys.argv[1])))")
+        run = lambda text: sh([sys.executable, "-c", probe, text], ws, {"TMPDIR": t}).stdout.strip()
+        check(run(f"**Verified at:** {head}") == "None", "a verdict at HEAD is reported stale")
+        check("does not say" in run("**Verdict:** APPROVED"), "a verdict without «Verified at» is not flagged")
+        (ws / "docs").mkdir(exist_ok=True)
+        (ws / "docs" / "x.md").write_text("x", encoding="utf-8")
+        sh("git add -A && git -c user.email=t@t -c user.name=t commit -q -m docs", ws)
+        check(run(f"Verified at: {head}") == "None", "a docs-only commit after the verdict is reported stale")
+        (ws / "app.py").write_text("x", encoding="utf-8")
+        sh("git add -A && git -c user.email=t@t -c user.name=t commit -q -m code", ws)
+        check("app.py" in run(f"Verified at: {head}"), "a code commit after the verdict is not flagged")
+
+
+def probe(ws, code, *args):
+    """Run a snippet of jflowlib inside the throwaway repository (its own working folder)."""
+    pre = "import sys; sys.path.insert(0, '.claude/scripts'); from jflowlib.repo import Repo; repo = Repo('.'); "
+    return sh([sys.executable, "-c", pre + code, *args], ws, {"TMPDIR": str(ws.parent / f"tmp-{ws.name}")}).stdout.strip()
+
+
+def commit(ws, msg, allow_empty=True):
+    sh(f"git add -A && git -c user.email=t@t -c user.name=t commit -q {'--allow-empty ' if allow_empty else ''}-m '{msg}'", ws)
+
+
+@test
+def scripts_multi_id_commits():
+    """A commit that names several requirements counts for each: release and the built check see #673."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        sh("git branch -m dev && git branch main", ws)
+        commit(ws, "fix(api): the port of the e2e base (#672, #673)")
+        commit(ws, "feat: one more (#626)")
+        out = probe(ws, "from jflowlib.workflow import pending_release_ids as p; from jflowlib.spec import "
+                        "merged_in_integration as m; print(p(repo), m(repo, 673), m(repo, 67))")
+        check(out == "[626, 672, 673] True False" or out == "[672, 673, 626] True False", f"got {out}")
+
+
+@test
+def scripts_evidence_reports():
+    """evidence needs the requirement id, and leaves out JUnit reports written before the branch started."""
+    import time
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        sh("git branch -m dev", ws)
+        commit(ws, "base")
+        time.sleep(1.1)
+        jflow(ws, "branch", "5", "x")
+        r = jflow(ws, "evidence", "--ids", "ACC-01", ok=(2,))
+        check("required" in r.stderr, f"evidence without an id was accepted:\n{r.stderr}")
+        junit = ws / "reports" / "junit"
+        junit.mkdir(parents=True)
+        (junit / "old.xml").write_text('<testsuite><testcase name="[ACC-02] old"><failure message="x"/></testcase>'
+                                       '</testsuite>', encoding="utf-8")
+        os.utime(junit / "old.xml", (time.time() - 86400, time.time() - 86400))
+        (junit / "new.xml").write_text('<testsuite><testcase name="[ACC-01] logs in"/></testsuite>', encoding="utf-8")
+        r = jflow(ws, "evidence", "5", "--ids", "ACC-01", "--dry")
+        check("Left out" in r.stdout and "old.xml" in r.stdout and "0 fail" in r.stdout, f"stale report counted:\n{r.stdout}")
+        r = jflow(ws, "evidence", "5", "--id", "ACC-01", ok=(2,))
+        check("unrecognized" in r.stderr, "--id was taken as an abbreviation of --ids")
+
+
+@test
+def scripts_contract_refs_and_affects():
+    """def-check follows $ref to shared responses and refuses x-error-NNN keys; spec check refuses an
+    Affects that is a local criterion (S20); mr-text never overwrites a hand-written MR text."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        jflow(ws, "init-project", "--project-id", "1", "--instance", "dev", "--dry-run-jiku")
+        jflow(ws, "def-base")
+        api = ws / "_jflow" / "apis" / "api.openapi.yaml"
+        api.parent.mkdir(parents=True, exist_ok=True)
+        body = (CONTRACT.format(origin="initial") + "        '403':\n          $ref: '#/components/responses/Forbidden'\n"
+                "components:\n  responses:\n    Forbidden:\n      description: no\n      x-failure: [ACC-01]\n")
+        api.write_text(body, encoding="utf-8")
+        out = jflow(ws, "def-check", ok=(0, 1)).stdout
+        check("403 response" not in out, f"a $ref to a shared response with x-failure is reported:\n{out}")
+        api.write_text(body.replace("        '403':\n          $ref: '#/components/responses/Forbidden'\n",
+                                    "        x-error-403:\n          description: no\n"), encoding="utf-8")
+        out = jflow(ws, "def-check", ok=(0, 1)).stdout
+        check("x-error-403" in out, f"the x-error-NNN trick is accepted:\n{out}")
+        code = ("from jflowlib.definition import Definition; from jflowlib import spec as S; "
+                "sp = S.Spec(9, {'scope': '## Includes\\n\\n- a', 'technicalSolution': '## Decisions\\n\\n"
+                "| Type | ID | Topic | Decision | Rejected | Reason | Affects |\\n|---|---|---|---|---|---|---|\\n"
+                "| new | DEC-90 | t | d | r | why | 9-AC-01 |', 'acceptanceCriteria': '| Change | ID | Criterion |\\n"
+                "|---|---|---|\\n| add | 9-AC-01 | x |'}); "
+                "print([o for o in S.check(sp, Definition(repo), {}) if 'S20' in o])")
+        check("S20" in probe(ws, code), "an Affects naming a local criterion is not S20")
+        mr = Path(probe(ws, "print(repo.tmp)")) / "mr-9.md"
+        mr.write_text("hand-written", encoding="utf-8")
+        code = ("from jflowlib import spec as S, workflow as W; sp = S.Spec(9, {'scope': 'x'}); "
+                "W.mr_text(repo, sp, 'feat/9-x')")
+        r = sh([sys.executable, "-c", "import sys; sys.path.insert(0, '.claude/scripts'); from jflowlib.repo import "
+                "Repo; repo = Repo('.'); " + code], ws, {"TMPDIR": str(ws.parent / f"tmp-{ws.name}")}, ok=None)
+        check(r.returncode != 0 and mr.read_text() == "hand-written", "mr-text overwrote a hand-written MR text")
+
+
+@test
+def scripts_similar_open():
+    """out-of-scope finds an open requirement that looks like what it is about to create."""
+    from jflowlib.jiku import similar_open
+    rows = [{"id": 667, "title": "Visto en #627: test intermitente al registrar horas trabajadas", "state": "analisis"},
+            {"id": 669, "title": "La lista de requisitos desborda en el móvil", "state": "analisis"},
+            {"id": 600, "title": "Test intermitente de horas trabajadas", "state": "resuelto"}]
+    near = similar_open("Visto en #636: test intermitente de horas trabajadas", rows)
+    check([r["id"] for r, _ in near] == [667], f"similar: {near}")
+
+
+COMPOSE = """services:
+  db:
+    image: postgres:16
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready"]
+  api:
+    build: services/api
+    ports:
+      - "${API_PORT:-3000}:3000"
+  fake-issuer:
+    image: x
+    profiles: [test]
+"""
+
+
+@test
+def scripts_compose_conformance():
+    """conformance reads Compose: services without a healthcheck, fixed host ports, make up without --wait."""
+    from jflowlib.conformance import compose_services
+    svcs = compose_services(COMPOSE)
+    check(svcs["db"]["healthcheck"] and not svcs["api"]["healthcheck"], f"healthchecks: {svcs}")
+    check(svcs["db"]["ports"] == ["5432:5432"] and svcs["api"]["ports"] == ["${API_PORT:-3000}:3000"], f"ports: {svcs}")
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        (ws / "docker-compose.yml").write_text(COMPOSE, encoding="utf-8")
+        (ws / "Makefile").write_text("up:\n\tdocker compose up -d\n", encoding="utf-8")
+        out = jflow(ws, "conformance").stdout
+        check("without one: api, fake-issuer" in out, f"healthcheck row:\n{out}")
+        check("fixed: db (5432:5432)" in out, f"ports row:\n{out}")
+        check("does not use `docker compose up --wait`" in out, f"wait row:\n{out}")
+
+
+@test
+def scripts_clean_clone_and_moved_paths():
+    """clean-clone has only what git has and names the ignored files; moved-paths finds old paths left."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        sh("git branch -m dev", ws)
+        (ws / ".gitignore").write_text("*.sql\n", encoding="utf-8")
+        (ws / "db").mkdir()
+        (ws / "db" / "schema.sql").write_text("create table x();\n", encoding="utf-8")
+        (ws / "apps" / "api").mkdir(parents=True)
+        (ws / "apps" / "api" / "main.ts").write_text("export {}\n", encoding="utf-8")
+        (ws / "README.md").write_text("Run `cd apps/api && npm start`. The API answers at /apps/api/ too.\n",
+                                      encoding="utf-8")
+        commit(ws, "base")
+        r = jflow(ws, "clean-clone")
+        dest = Path(re.search(r": (/\S+)", r.stdout).group(1))
+        check(not (dest / "db" / "schema.sql").exists() and (dest / "README.md").exists(), "the clone is not clean")
+        check("db/" in r.stdout, f"the ignored file is not named:\n{r.stdout}")
+        jflow(ws, "branch", "3", "move")
+        sh("mkdir -p services && git mv apps/api services/api", ws)
+        commit(ws, "move")
+        r = jflow(ws, "moved-paths", ok=(1,))
+        check("apps/api/ → services/api/" in r.stdout and "README.md:1" in r.stdout, f"old path not found:\n{r.stdout}")
+        (ws / "README.md").write_text("Run `cd services/api && npm start`. The API answers at /apps/api/ too.\n",
+                                      encoding="utf-8")
+        commit(ws, "fix readme")
+        r = jflow(ws, "moved-paths")
+        check("no reference to an old path is left" in r.stdout, f"a URL path was taken as an old path:\n{r.stdout}")
+
+
+@test
+def scripts_deploy_notes():
+    """R5 reminds the note for whoever deploys; the release carries «Notas para instalaciones existentes»;
+    mr-text puts «Before merging» first."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero", language="es")
+        jflow(ws, "init-project", "--project-id", "1", "--instance", "dev", "--dry-run-jiku", "--language", "es")
+        jflow(ws, "def-base")
+        (ws / ".env.example").write_text("A=1\n", encoding="utf-8")
+        (ws / "CHANGELOG.md").write_text("# Changelog\n\n## [Sin publicar]\n", encoding="utf-8")
+        sh("git branch -m dev", ws)
+        commit(ws, "base")
+        jflow(ws, "branch", "8", "tz")
+        (ws / ".env.example").write_text("A=1\nJIKU_TIME_ZONE=America/Argentina/Buenos_Aires\n", encoding="utf-8")
+        commit(ws, "feat: team time zone (#8)")
+        out = jflow(ws, "def-check", "--requirement", "8", ok=(0, 1)).stdout
+        check("[R5]" in out and "JIKU_TIME_ZONE" in out, f"no R5 reminder:\n{out}")
+        (ws / "CHANGELOG.md").write_text("# Changelog\n\n## [Sin publicar]\n\n### Notas para instalaciones existentes\n\n"
+                                         "- Definir `JIKU_TIME_ZONE` (#8)\n", encoding="utf-8")
+        out = jflow(ws, "def-check", "--requirement", "8", ok=(0, 1)).stdout
+        check("[R5]" not in out, f"R5 with the note written:\n{out}")
+        sec = probe(ws, "from jflowlib import workflow as W; print(W.changelog(repo, '1.1.0', "
+                        "[{'id': 8, 'title': 'Zona horaria', 'type': 'funcionalidad'}], write=False))")
+        check("### Notas para instalaciones existentes" in sec and "JIKU_TIME_ZONE" in sec, f"release section:\n{sec}")
+        tmp = Path(probe(ws, "print(repo.tmp)"))
+        (tmp / "before-merge-8.md").write_text("- Publish the callout image 1.1.0 (other repository)\n", encoding="utf-8")
+        text = probe(ws, "from jflowlib import spec as S, workflow as W; print(W.mr_text(repo, S.Spec(8, {'scope': 'x'}), "
+                         "'feat/8-tz')[1])")
+        check(text.index("### Before merging") < text.index("### Evidence"), f"Before merging is not first:\n{text}")
+
+
+@test
+def scripts_draft_values_and_clean_clones():
+    """The draft lists the allowed values in the product language; only one clean clone is ever kept,
+    and run-end removes it."""
+    from jflowlib import spec as S
+    es = S.render_draft(S.Spec(1, S.empty("es")), "es")
+    check("agrega | modifica | elimina" in es and "nueva | revierte | respeta" in es, f"es draft:\n{es[:400]}")
+    check(S.parse_draft(es, 1).fields == S.Spec(1, S.empty("es")).fields, "the values comment leaks into a field")
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        commit(ws, "base")
+        jflow(ws, "clean-clone")
+        commit(ws, "more")
+        jflow(ws, "clean-clone")
+        tmp = Path(probe(ws, "print(repo.tmp)"))
+        check(len(list(tmp.glob("clean-*"))) == 1, "more than one clean clone kept")
+        jflow(ws, "run-start", "4", ok=(0, 1))
+        jflow(ws, "run-end", "4", ok=(0, 1))
+        check(not list(tmp.glob("clean-*")), "run-end did not remove the clean clone")
+
+
+@test
+def scripts_lang():
+    """lang tells the skill the product language before any user text, and that templates are not copied."""
+    with tempfile.TemporaryDirectory() as t:
+        out = jflow(product(Path(t) / "es", "turnero", language="es"), "lang").stdout
+        check("Product language: es (Spanish)" in out and "never copied" in out, f"es:\n{out}")
+        out = jflow(product(Path(t) / "en", "turnero", language="en"), "lang").stdout
+        check("in English" in out, f"en:\n{out}")
+        out = jflow(product(Path(t) / "none", "turnero"), "lang").stdout
+        check("No project yet" in out, f"no project:\n{out}")
+
+
+@test
+def scripts_spec_review():
+    """spec review summarizes a draft by ID and lists the decisions taken by best practice."""
+    from jflowlib import spec as S
+    sp = S.Spec(9, {
+        "scope": "## Includes\n\n- Cerrar sesión también en el proveedor\n\n## Excludes\n\n- Revocar el token (#12)\n",
+        "technicalSolution": "Resumen\n\n## Parameters\n\n| Change | Parameter | Value | Variable |\n|---|---|---|---|\n"
+                             "| add | Intervalo | 30 s | KEYS_INTERVAL |\n\n## Decisions\n\n"
+                             "| Type | ID | Topic | Decision | Rejected | Reason | Affects |\n|---|---|---|---|---|---|---|\n"
+                             "| new | DEC-40 | Logout | POST al proveedor | GET | Lo pide OIDC (propuesto) | ACC-13 |\n"
+                             "| new | DEC-41 | Alcance | Los cuatro botones | Solo el gestor | Lo dijo el usuario | ACC-13 |\n",
+        "acceptanceCriteria": "| Change | ID | Criterion |\n|---|---|---|\n| add | ACC-20 | a |\n| modify | ACC-13 | b |\n"})
+    text = S.review(sp, "/tmp/spec-9.md")
+    check("add ACC-20; modify ACC-13; remove none" in text, f"criteria line wrong:\n{text}")
+    check("DEC-40: POST al proveedor" in text and "DEC-41: Los" not in text, f"best-practice list wrong:\n{text}")
+    check("Revocar el token (#12)" in text and "Intervalo (add)" in text, f"left out / parameters wrong:\n{text}")
+
+
 # ---------- install and update ----------
 
 def remote(tmp, version, change=None):
@@ -216,7 +602,10 @@ def install_keeps_the_users_claude():
             "permissions": {"allow": ["Bash(npm:*)"]}, "model": "opus",
             "hooks": {"Stop": [{"matcher": "", "hooks": [{"type": "command", "command": "echo hi"}]}]}}))
         (c / "CLAUDE.md").write_text("# Mine\n\nBe nice.\n")
-        install(p, rem)
+        out = install(p, rem)
+        out = out.stdout if hasattr(out, "stdout") else str(out)
+        check("Not jiku flow" in out and "skills/: mine" in out and "echo hi" in out,
+              f"the installer does not list what is not jiku flow:\n{out[-1500:]}")
         s = json.loads((c / "settings.json").read_text())
         check(s.get("model") == "opus" and "Bash(npm:*)" in s["permissions"]["allow"], "user settings lost")
         check(any(h["command"] == "echo hi" for e in s["hooks"]["Stop"] for h in e["hooks"]), "user hook lost")

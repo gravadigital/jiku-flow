@@ -31,14 +31,15 @@ repository, see [Install and set up](install.md).
 | Revisión | In production; making sure it works and is stable | People |
 | Resuelto / Cancelado | Closed | People |
 
-Each skill checks the state it expects and, in any other, **warns and asks** — you are responsible:
+Each skill checks the state it expects; in another, it warns and asks, or says so in one line and goes
+on when there is nothing to decide:
 
 | Skill | Expects | Otherwise |
 |---|---|---|
 | `/jflow-spec` | Planificación | Warns and asks. Revisión or Resuelto: offers to reopen it. Cancelado: stops |
 | `/jflow-product-scaffold` | Planificación or En cola | Warns and asks |
-| `/jflow-build` | En cola | Warns and asks (Desarrollo may be a resumption). Cancelado: stops |
-| `/jflow-fix` | Desarrollo | Offers to move it there. Cancelado: stops |
+| `/jflow-build` | En cola | Desarrollo (a resumption or a reopening), Análisis or Planificación: goes on — the specification marked ready is what is built — and says it in one line. Revisión or Resuelto: warns that it is merged and asks. Cancelado: stops |
+| `/jflow-fix` | Desarrollo | Goes on and moves it to Desarrollo when the work starts. Cancelado: stops |
 
 ## What Claude writes
 
@@ -49,8 +50,8 @@ Each skill checks the state it expects and, in any other, **warns and asks** —
 | `/jflow-spec` on a requirement in Revisión or Resuelto, if you confirm | Reopens it: Desarrollo |
 | `/jflow-build`, `/jflow-fix`, `/jflow-product-scaffold` creating the branch | Desarrollo |
 | Start of `/jflow-fix` | A **task** under the requirement, assigned to you |
-| End of `/jflow-build`, when it decided small things | The decided criteria appended to the specification, under «Decided in the implementation» |
-| End of `/jflow-product-scaffold`, `/jflow-product-brownfield`, `/jflow-build`, `/jflow-fix` | An internal **comment**: what the product does now, the criteria met in business terms, the verification |
+| End of `/jflow-build`, when it decided observable behavior | The decided criteria appended to the specification, under «Decided in the implementation» |
+| End of `/jflow-product-scaffold`, `/jflow-product-brownfield`, `/jflow-build`, `/jflow-fix` | An internal **comment**: what the product does now, the criteria met in business terms, what was decided and fixed on the way (a security fix named as such), what was left as a separate incidencia, the verification |
 | `/jflow-product-brownfield` | The adoption requirement (if you did not pass one) and one **incidencia** per security bug. Everything else goes to the adoption report in the repository, not to Jiku |
 | Things seen out of scope while working | See below |
 | `/jflow-release` | A comment on every released requirement: the version it shipped in. A regression failure, as an incidencia |
@@ -70,24 +71,31 @@ by hand has no line until it is specified.
 ## What is seen out of scope
 
 While specifying, building or verifying, Claude sees things that do not belong to the requirement. It
-never fixes them in the branch — that would be scope creep — but it does not lose them either:
+sorts each one with a single question: **does fixing it need a choice between alternatives a person
+cares about?**
+
+- **No — fixed on the way** (`/jflow-build`, `/jflow-fix`): an error against what the definition
+  clearly says, tests or test infrastructure (an intermittent test: its cause, never a retry), tooling,
+  docs, traceability, a definition row out of date when the evidence shows which is right, a security
+  problem with no policy choice. It is fixed in the same branch, in its own commit, with its test, and
+  listed in the MR (with its kind) and in the Jiku comment of the requirement being worked on — a
+  security fix named as such: what it exposed and that it no longer does. The verifier checks each one.
+  It is not on the way, even with no choice, when one of three brakes holds: it needs a migration of
+  stored data, it changes what an external integrator sees, or it is a requirement of its own. Nor a
+  fix the verifier rejected twice.
+- **Yes, or a brake holds — to Jiku**, only what needs you:
 
 | Seen | Goes to |
 |---|---|
-| A bug in what is built, an intermittent test, the definition or tests out of date elsewhere | One internal **incidencia** per run, «Seen in #{id}: …», in Análisis, one line per item |
-| A security risk | Its own incidencia |
+| Something that needs your choice, or is too big for this requirement | One internal **incidencia per subject**, in Análisis, its description starting with «Needs your definition: …» or «Too big for #{id}: …», then what was seen, how it works today and the options with a recommendation. Never several subjects or kinds in one |
+| A point you chose to «Leave it as a separate incidencia and continue» | Recorded at once, with its context; the requirement goes on without it and that point keeps working as today |
 | Something postponed on purpose to another requirement | A comment on that requirement (or a new one if none covers it) |
 | A problem of jiku flow or the environment; an idea or a refactor | Not Jiku: the final report |
 
-If an open requirement already covers an item, it becomes a comment there. `/jflow-spec`, with you
-present, asks before creating anything. Every item is also listed in the MR and the Jiku comment.
-`/jflow-status` shows open incidencias with their origin, and `/jflow-release` lists them before
-tagging.
-
-The one exception is a **correction on the way** in `/jflow-build` and `/jflow-fix`: something
-already built that is wrong according to the definition, inside what the work already changes, small,
-with no new behavior, no decision, no other service and no stored data. It is fixed with its test and
-listed in the MR as fixed along the way; the verifier checks each one.
+If an open requirement already covers an item, it becomes a comment there. `/jflow-spec` records what
+you leave out, and the bugs it notices, without asking again, and lists them in its review. Every item
+is also listed in the MR and the Jiku comment. `/jflow-status` shows open incidencias with their
+origin, and `/jflow-release` lists them before tagging.
 
 ## Dry-run
 

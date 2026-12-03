@@ -3,3 +3,6 @@ __pycache__/
 
 contributing/sim/node_modules/
 contributing/sim/runs/
+
+# Local working notes, never committed
+.local/

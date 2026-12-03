@@ -157,6 +157,41 @@ def merge_claude_md(src, dst):
     p.write_text(text, encoding="utf-8")
 
 
+# ---------- what is not jiku flow ----------
+
+def foreign(src, dst):
+    """What sits in dst (.claude/) and is not jiku flow: the user's own skills and agents, or what a
+    previous framework left. Never removed: listed so the user decides. Returns [note lines]."""
+    files = set(shipped(src))
+    ours_dirs = {f.split("/")[1] for f in files if f.startswith(("skills/", "agents/")) and f.count("/") >= 1}
+    out = []
+    for kind in ("skills", "agents", "hooks", "scripts", "templates", "specs", "migrations"):
+        d = dst / kind
+        if not d.is_dir():
+            continue
+        names = sorted(p.name for p in d.iterdir()
+                       if not p.name.endswith((".bkp", ".new")) and p.name != "__pycache__"
+                       and f"{kind}/{p.name}" not in files and p.name not in ours_dirs
+                       and not any(f.startswith(f"{kind}/{p.name}/") for f in files))
+        if names:
+            shown = ", ".join(names[:12]) + (f" and {len(names) - 12} more" if len(names) > 12 else "")
+            out.append(f"{kind}/: {shown}")
+    tops = sorted(p.name for p in dst.iterdir() if p.is_file() and p.name not in LOCAL and p.name not in SHARED
+                  and p.name not in files and not p.name.endswith((".bkp", ".new")))
+    if tops:
+        out.append("files: " + ", ".join(tops))
+    sp = dst / "settings.json"
+    if sp.exists():
+        ours = {c for _, _, c in _hook_commands(json.loads((src / "settings.json").read_text(encoding="utf-8")))}
+        theirs = sorted({c for _, _, c in _hook_commands(json.loads(sp.read_text(encoding="utf-8"))) if c not in ours})
+        if theirs:
+            out.append("hooks in settings.json (they run on every session): " + ", ".join(theirs))
+    if not out:
+        return []
+    return ["Not jiku flow — your own, or left by a previous framework. Nothing was removed; remove what you no "
+            "longer use (a hook of an old framework still runs on every session):"] + [f"  {x}" for x in out]
+
+
 # ---------- install / update ----------
 
 def run(src, dst, keep=(), dry=False):
@@ -195,4 +230,5 @@ def run(src, dst, keep=(), dry=False):
     version = (src / "VERSION").read_text(encoding="utf-8").strip() if (src / "VERSION").exists() else ""
     (dst / MANIFEST).write_text(json.dumps({"version": version, "files": files, "settings": settings},
                                            indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    notes += foreign(src, dst)
     return pl, notes

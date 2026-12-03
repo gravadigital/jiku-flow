@@ -146,8 +146,13 @@ the fast part of `make check` on every MR.
 
 ## The user decides; the agent challenges
 
-**Choice.** Every rule, decision, criterion and scope boundary is the user's. The agent proposes,
-with its recommendation first, and asks. What a requirement already says — even a specification
+**Choice.** Every choice a person cares about is the user's: the scope, business rules and values,
+security policy and permissions, the effect on stored data, time and concurrency with real
+alternatives, user experience, contradictions. The agent proposes, with its recommendation first, and
+asks. What has a single reasonable answer — an engineering default, an established standard,
+consistency with what is built, the mechanism of a security rule (never its policy) — the agent
+decides and writes, marked `(proposed)`, and lists it in the review where the user can object. Every
+question also offers to leave the point as a separate incidencia and continue. What a requirement already says — even a specification
 written earlier — is input, not truth: the agent contrasts it with the definition and the other open
 requirements, and shows every disagreement as a conflict for the user to decide. Every decision
 records what was rejected and why, in the user's words; a reason the agent drafted and the user only
@@ -156,25 +161,35 @@ accepted is marked `(proposed)`.
 **Why.**
 
 - A fabricated rule is worse than a missing one: it looks decided, so nobody questions it.
+- Asking what a default already answers wears the user out, and the questions that matter get
+  answered in a hurry. Deciding it in view, marked `(proposed)`, keeps it reviewable without a
+  question.
+- A point the user cannot decide yet should not hold the rest back: recorded as its own incidencia,
+  with its context, it is decided later without blocking the requirement.
 - A transcribing agent turns a client's vague request into a confident specification. A challenging
   one finds the contradictions, the overlaps with other open requirements, and what the request would
   silently drop from today's product — while the user is still there to decide.
 - Recording what was rejected is what stops the next person, or agent, from "fixing" it. Marking
   whose reason it is keeps the agent's reasoning from passing as the user's.
 
-**Asking less, better.** `/jflow-spec` writes every answer to a draft and asks for one review of the
-whole draft, with its path, instead of confirming each part. The discovery confirms each section
+**Asking less, better.** `/jflow-spec` writes every answer to a draft and asks for one confirmation,
+with the draft's path and a minimal summary (`jflow.py spec review`: scope, criteria by ID, what was
+decided by best practice, what was left out), instead of confirming each part. The discovery confirms each section
 alone, because that is where the product is being defined.
 
 ## What the implementation may decide
 
 **Choice.** The specification fixes what; the implementation is free on how. What the specification
-leaves open and a user or integrator would observe falls in four closed categories: **small** things
-the implementation decides and lists (a text, an order, an internal value, a deployment variable);
-**corrections on the way** it fixes and lists (something already built that is wrong by the
-definition, in what it already changes, small, without a new behavior or decision); **large** gaps
-it asks — all at once, before building — and writes into the specification in Jiku before building
-them; and what is **out of scope**, which goes to Jiku. Anything not on a list, or in doubt, is large.
+leaves open and a user or integrator would observe, and what the agent sees outside it, is sorted
+with one question — does it need a choice between alternatives a person cares about? — into four
+closed categories: what it **decides** and lists (a text, an order, an internal value, a deployment
+variable, what a default, a standard or consistency settles); what it fixes **on the way** and lists
+(an error against a clear definition, tests, tooling, docs, a stale definition row, a security
+problem with no policy choice — each in its own commit, with its test and its kind); the gaps it
+**asks** — all at once, before building — and writes into the specification in Jiku before building
+them; and what goes **to Jiku**: what needs a choice outside the specification, or holds a brake (a
+migration of stored data, a change an external integrator sees, a requirement of its own). In doubt
+between deciding and asking, it asks.
 The wire format and input bounds are not gaps at all: the engineering defaults fix them, and the
 contract records them.
 
@@ -184,7 +199,10 @@ contract records them.
   the specification meaningless. Closed lists put the line where the verifier can check it.
 - Asking the large gaps in one round, before building, means the user answers once and the rest of
   the run needs nobody. Writing the answers to Jiku keeps the specification the single truth.
-- Small decisions that add a definition row are appended to the specification, marked «Decided in the
+- Fixing on the way what needs no choice keeps the product getting better with every requirement;
+  sending it to Jiku would leave a queue of trivial incidencias nobody picks up. The brakes keep a fix
+  on the way from becoming a hidden requirement, and the verifier checks each one.
+- Decisions that add a definition row are appended to the specification, marked «Decided in the
   implementation», so the next `/jflow-spec` shows them to the user to keep or change.
 
 ## The initial plan, in parts, built in order
@@ -238,16 +256,20 @@ recorded only with evidence of intent. The adoption ends only with the product r
 - Loading every finding into Jiku buries the few that matter. A report the user reads once, plus the
   security bugs as incidencias, keeps Jiku for work someone will do.
 
-## What is seen out of scope goes to Jiku
+## What is seen out of scope: fixed on the way, or to Jiku when it needs the user
 
-**Choice.** A bug in what is built, an intermittent test, a security risk, something postponed, the
-definition out of date elsewhere: the agent never fixes it in the branch, and never forgets it. It
-records it in Jiku — one incidencia per run, each security risk apart, a comment where an open
-requirement already covers it. The verifier reports these in a mandatory section, and the skill
-records them even from a rejected round.
+**Choice.** A bug in what is built, an intermittent test, a security risk, the definition out of date
+elsewhere: when fixing it needs no choice and no brake holds, the agent fixes it on the way, in its
+own commit, and lists it (a security fix is also commented in Jiku on the requirement being worked
+on). What needs the user, or is too big, goes to Jiku — one incidencia per subject, its description
+starting with what it needs («Needs your definition: …», «Too big for #{id}: …»), a comment where an
+open requirement already covers it. The verifier reports what it sees in a mandatory section, saying
+whether each item needs a choice, and the skill sorts and records them even from a rejected round.
 
-**Why.** Fixing it in the branch is scope creep, and makes the MR hard to review. Mentioning it only
-in a chat or an MR loses it the day the session ends. Jiku is where the team decides what to do next.
+**Why.** Mentioning it only in a chat or an MR loses it the day the session ends. An incidencia that
+mixes several subjects cannot be specified or closed on its own; one that starts with what it needs
+tells the person reading Jiku what to do with it. Jiku is where the team decides, so only what needs a
+decision goes there.
 
 ## Read Jiku before writing; interactive skills show, autonomous ones report
 
@@ -261,6 +283,24 @@ deploy, "stable").
 **Why.** Jiku is shared with people and clients; a duplicated requirement or a lost edit costs trust
 that no automation saves. And the states that mean a decision belong to whoever is accountable for
 it.
+
+## Autonomous runs leave the machine as they found it
+
+**Choice.** `/jflow-build`, `/jflow-fix` and `/jflow-product-brownfield` call `jflow.py run-start` at the start and, before finishing
+or when they stop, stop their background tasks and call `jflow.py run-end`: it brings down what the
+run brought up and removes this repository's containers the run created; other containers created
+meanwhile are listed as «NOT OURS?» for the agent to judge, never removed blindly. The verifier ends
+with `make down` unless the stack was already up, tests remove the data they create, and the root
+`make test-e2e` brings the product down if it brought it up.
+
+**Why.** Runs are long and unattended, and several products share a machine. A stack left running
+holds ports and memory, and a database that grows with every run makes the next one slower and less
+repeatable. Snapshotting first is what lets the cleanup remove only what the run created.
+
+**The base branch.** A batch of requirements may stack on a branch not merged in `dev` yet. `jflow.py
+base set` records it once; each requirement's branch is cut from it, remembers it, and is compared
+against it (`spec diff`, `mr-text`, the verifier), so the batch does not ask the same question every
+run.
 
 ## Free stack, researched now
 

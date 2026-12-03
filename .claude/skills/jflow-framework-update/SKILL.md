@@ -48,10 +48,16 @@ and a backup of the previous `.claude/` in the system's temp folder (it stays af
 **Read [Migrations README](.claude/migrations/README.md)** — only when there are agent migrations to
 run (Step 4): their format and how to apply them.
 
+## Pre-loaded Context
+
+### Language
+
+!`python3 .claude/scripts/jflow.py lang 2>/dev/null || echo "Talk to the user in the language they write in"`
+
 ## CRITICAL RULES
 
 1. **Language** - Talk to the user in the language they write in (the product language until they write in their own words; with no project yet, the language of the request): the messages quoted below are
-   templates, said in that language. The commit message is English. See
+   templates, said in that language (the options of every question too: never copied in English). The commit message is English. See
    [Language](.claude/specs/language.md)
 2. **Everything through the script** - `framework-update.sh` compares, backs up, updates, migrates and
    verifies. Never copy or delete files of `.claude/` by hand
