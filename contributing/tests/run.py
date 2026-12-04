@@ -655,6 +655,9 @@ def update_respects_local_changes():
         sh(f"bash {u} migrate", p, env)
         v = sh(f"bash {u} verify", p, env).stdout
         check("installation verified" in v, f"verify-install did not pass:\n{v}")
+        sh(f"bash {u} cleanup", p, env)
+        v = sh(f"bash {u} verify", p, env, ok=None)
+        check(v.returncode == 0 and "Verified with" not in v.stdout, f"verify after cleanup:\n{v.stdout}")
         sh(f"bash {u} commit 1.0.0", p, dict(env, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
                                                GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t"))
         log = sh("git log -1 --format=%s%n%b", p).stdout

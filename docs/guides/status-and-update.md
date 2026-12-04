@@ -62,7 +62,8 @@ version you name (`/jflow-framework-update v1.2.0`):
    you choose: take the new version (yours is kept as `{file}.bkp`), keep yours (the new one is saved
    as `{file}.new`), or see the diff first. A file the new version drops but you changed is left in
    place.
-4. Backs up the current `.claude/` to the system's temp folder, and updates.
+4. Backs up the current `.claude/` to the system's temp folder, and updates. Then it reads the new
+   version of its own instructions and follows them for the rest of the update.
 5. Runs the migrations between the two versions: the mechanical ones by script, and the ones that need
    judgment by Claude.
 6. Verifies everything — every file of jiku flow in place and as shipped, the scripts parse and load,

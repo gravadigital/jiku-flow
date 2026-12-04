@@ -7,6 +7,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`/jflow-framework-update` follows the new version of itself after installing it**: it reads its
+  `SKILL.md` again right after `update` and goes on from Step 4, so changes to the update itself (such as
+  verifying and committing) apply in the same run, not only in the next update.
+- **`framework-update.sh verify` after `cleanup`** no longer reports a version mismatch, and it checks
+  that the migrations ran (`.jflow-version` equals `VERSION`).
+
 ## [1.1.2] - 2026-12-04
 
 ### Changed
