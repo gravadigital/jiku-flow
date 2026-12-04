@@ -7,6 +7,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-04
+
 ### Changed
 
 - **`/jflow-framework-update` verifies everything and commits the update** (only `.claude/`, never
@@ -17,7 +19,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - **The update no longer ends in a syntax error** when `framework-update.sh update` replaces the script
-  that is running (it stopped the steps after it).
+  that is running (it stopped the steps after it). **Updating from 1.1.1 or earlier still runs the old
+  script and skill once**: the error may appear and nothing is committed, though the update is applied;
+  run `migrate` and `verify` if they did not run, and commit `.claude/`. From 1.1.2 on it is fixed.
 
 ## [1.1.1] - 2026-12-03
 
@@ -156,7 +160,8 @@ First public release.
 - **Engineering defaults** for every product: OpenTelemetry, health endpoints with version and
   dependencies, RFC 9457 errors, graceful shutdown, JUnit reports, an end-to-end test per entry point.
 
-[Unreleased]: https://github.com/gravadigital/jiku-flow/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/gravadigital/jiku-flow/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/gravadigital/jiku-flow/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/gravadigital/jiku-flow/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/gravadigital/jiku-flow/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/gravadigital/jiku-flow/compare/v1.0.0...v1.0.1
