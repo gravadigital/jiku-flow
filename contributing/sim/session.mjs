@@ -148,7 +148,9 @@ const inside = (p) => under(WS, p) || under(WORKDIR, p);
 const MAX_IDLE = Number(arg("max-idle", "3"));
 let idleTurns = 0;
 function bashAllowed(cmd) {
-  const parts = cmd.split(/&&|\|\||;|\|/).map((s) => s.trim()).filter(Boolean);
+  // quoted text (a grep pattern with `|`, an `echo "a; b"`) is not a command separator
+  const bare = cmd.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, "Q");
+  const parts = bare.split(/&&|\|\||;|\|/).map((s) => s.trim()).filter(Boolean);
   for (const p of parts) {
     const tok = p.replace(/^(\w+=\S+\s+)+/, "").split(/\s+/)[0];
     if (!ALLOWED.has(path.basename(tok))) return `program not allowed in the simulator: ${tok}`;
