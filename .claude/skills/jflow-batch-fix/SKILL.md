@@ -71,12 +71,14 @@ the report: [report-template.md](references/report-template.md).
 1. **Language** - Talk to the user in the language they write in (the product language until they
    write in their own words); every message, question and option quoted below is a template, said in
    that language, never copied in English. Subagent prompts are in English (they are for agents);
-   relay their reports in the user's language. What goes to Jiku is in the product language, as each
+   their reports are never pasted: say what matters in the user's language. What goes to Jiku is in the product language, as each
    skill says. Commits and branch names in English. See [Language](.claude/specs/language.md)
 2. **The skills decide how; this skill only batches** - Each incidencia runs through
    `/jflow-fix`, or `/jflow-spec` + `/jflow-build`, followed in full by its subagent. The briefs only
    change what a batch needs: the decisions come from the user up front, nothing is pushed, the work
-   stacks on the batch branch. Never redo by prose what the skill does
+   stacks on the batch branch. Never redo by prose what the skill does, and never do a subagent's work
+   yourself: a blocked subagent is resumed with what it needs, or its incidencia ends as not done —
+   you never write its specification, its code or its Jiku text
 3. **Each incidencia on its own branch, stacked on the batch** - `jflow.py base set fixes/…` once;
    each skill cuts its `fix/{id}-…` / `feat/{id}-…` from it with `jflow.py branch` as usual, so
    `evidence`, `spec diff`, `mr-text` and the verifier compare against the batch and see only that
@@ -237,6 +239,11 @@ stopped: the new head of the batch, the definition IDs other incidencias took me
 `jflow.py next-id` for every new ID in its draft), contract versions that moved. Meanwhile, the next
 incidencia may run if it does not depend on the stopped one and does not write the repository at the
 same time.
+
+A subagent blocked by something that is not a decision (a tool or a permission it lacks, a command
+that fails outside its change): tell the user what blocks it and what would unblock it, and resume it
+once that is solved; if it cannot be solved in this run, the incidencia ends as not done. Never finish
+its work yourself.
 
 A fix whose subagent finds it is not small (`/jflow-fix` Step 1 writes `not-small-{id}.md`) becomes
 spec+build: ask its decisions, then run it again with the other brief.

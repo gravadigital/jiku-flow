@@ -1,0 +1,129 @@
+{
+ "subject": "u-lider",
+ "people": [
+  {
+   "id": 7,
+   "userId": "u-lider",
+   "firstName": "Ana",
+   "lastName": "Equipo"
+  },
+  {
+   "id": 8,
+   "userId": "u-cliente",
+   "firstName": "Marta",
+   "lastName": "Consultorio"
+  }
+ ],
+ "requirements": [
+  {
+   "id": 9003,
+   "projectId": 900,
+   "title": "Cancelar aunque llegue tarde y avisos por SMS",
+   "type": "mejora",
+   "priority": "media",
+   "state": "analisis",
+   "visibilityLevel": "public",
+   "createdAt": "2026-11-06T10:00:00Z",
+   "description": "Muchos clientes llegan tarde y nos llaman para cancelar porque el link ya no funciona. Quiero que puedan cancelar desde el link hasta una hora después de la hora del turno. También quiero que el recordatorio les llegue por SMS además del email.",
+   "comments": [
+    {
+     "id": 1,
+     "body": "Lo del SMS es lo más importante para nosotros, mucha gente no lee el email.",
+     "authorId": "u-cliente",
+     "createdAt": "2026-11-06T10:05:00Z"
+    }
+   ],
+   "project": {
+    "id": 900,
+    "name": "Turnero"
+   }
+  },
+  {
+   "id": 9101,
+   "projectId": 900,
+   "title": "El link de cancelar muestra un error en vez de avisar que el turno ya empezó",
+   "type": "incidencia",
+   "priority": "alta",
+   "state": "analisis",
+   "visibilityLevel": "public",
+   "createdAt": "2026-12-01T09:00:00Z",
+   "description": "Cuando un cliente abre el link de cancelación después de la hora de inicio del turno, la página muestra «Error inesperado» en lugar del mensaje de que el turno ya no se puede cancelar. Pasa siempre. Esperado: el mensaje que corresponde (CAN-E2).",
+   "comments": [],
+   "project": {
+    "id": 900,
+    "name": "Turnero"
+   }
+  },
+  {
+   "id": 9102,
+   "projectId": 900,
+   "title": "El recordatorio sale dos veces si se reprograma el turno",
+   "type": "incidencia",
+   "priority": "media",
+   "state": "planificacion",
+   "visibilityLevel": "public",
+   "createdAt": "2026-12-02T11:30:00Z",
+   "description": "Si el administrador reprograma un turno que ya tenía el recordatorio enviado, el cliente recibe otro recordatorio para el turno nuevo. Algunos clientes se quejan; otros dicen que les sirve. No sabemos si es lo que tiene que pasar.",
+   "comments": [],
+   "project": {
+    "id": 900,
+    "name": "Turnero"
+   }
+  },
+  {
+   "id": 9103,
+   "projectId": 900,
+   "title": "El email de confirmación no dice con qué profesional es el turno",
+   "type": "incidencia",
+   "priority": "baja",
+   "state": "analisis",
+   "visibilityLevel": "public",
+   "createdAt": "2026-12-03T15:10:00Z",
+   "description": "Cuando el cliente elige «cualquiera», el email de confirmación no dice qué profesional le tocó. Los clientes llaman para preguntar.",
+   "comments": [],
+   "project": {
+    "id": 900,
+    "name": "Turnero"
+   }
+  },
+  {
+   "id": 9104,
+   "projectId": 900,
+   "title": "Al desactivar un servicio no se avisa a los clientes con turno",
+   "type": "incidencia",
+   "priority": "alta",
+   "state": "resuelto",
+   "visibilityLevel": "public",
+   "createdAt": "2026-11-20T10:00:00Z",
+   "description": "Al desactivar un servicio, sus turnos futuros se cancelaban sin avisar al cliente.",
+   "comments": [
+    {
+     "id": 1,
+     "body": "Resuelto: ahora se cancela en cascada y se avisa a cada cliente. Queda abierto: el panel no muestra cuántos clientes no recibieron el aviso cuando el email rebota.",
+     "authorId": "u-cliente",
+     "createdAt": "2026-11-20T10:00:00Z"
+    }
+   ],
+   "project": {
+    "id": 900,
+    "name": "Turnero"
+   }
+  },
+  {
+   "id": 9105,
+   "projectId": 900,
+   "title": "Poder elegir el idioma de los emails",
+   "type": "mejora",
+   "priority": "media",
+   "state": "analisis",
+   "visibilityLevel": "public",
+   "createdAt": "2026-12-04T08:00:00Z",
+   "description": "Algunos clientes no hablan español: quieren recibir los emails en inglés.",
+   "comments": [],
+   "project": {
+    "id": 900,
+    "name": "Turnero"
+   }
+  }
+ ]
+}

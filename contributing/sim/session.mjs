@@ -5,7 +5,7 @@
 // Usage:
 //   node contributing/sim/session.mjs --ws DIR --prompt "/jflow-spec 9003" --persona FILE \
 //        --done "python3 $PWD/contributing/sim/done.py ready 9003"  [--out DIR] [--model opus] [--sim-model sonnet]
-//        [--budget 30] [--jiku-project ID] [--fake-jiku DATA.json]
+//        [--budget 30] [--jiku-project ID] [--fake-jiku DATA.json] [--deny-tools Agent,SendMessage]
 //
 // - Bounded permissions: files only inside the workspace; Bash only with the programs in ALLOWED.
 // - The simulator answers AskUserQuestion only from the persona; what the persona does not cover is
@@ -15,6 +15,12 @@
 // - --jiku-project replaces {{JIKU_PROJECT}} in the persona (the id of the Jiku project of this run).
 // - --fake-jiku puts contributing/sim/fakejiku first on PATH with a copy of DATA.json: Jiku reads come
 //   from the file and writes are recorded in OUT/fake-jiku.json.writes.jsonl, never sent.
+// - --deny-tools removes those tools from the session (disallowedTools: the SDK does not ask canUseTool
+//   for every tool): for example Agent, to stop an orchestrator (/jflow-batch-fix) before it delegates.
+// - Writes are allowed in the workspace and in its jiku flow working folder (`jflow.py workdir`, in the
+//   system temp), where the skills keep drafts, MR texts and comments.
+// - The run ends when the agent keeps ending its turn without doing anything (--max-idle turns in a
+//   row, default 3), as a person would stop answering a finished session.
 // - Leaves in --out (default contributing/sim/runs/session-{date}): log.jsonl and run.json.
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { execSync } from "node:child_process";
@@ -42,6 +48,8 @@ if (PERSONA.includes("{{JIKU_PROJECT}}")) {
   PERSONA = PERSONA.replaceAll("{{JIKU_PROJECT}}", JIKU_PROJECT);
 }
 const DONE = arg("done", "false");
+const DENY = new Set((arg("deny-tools", "") || "").split(",").map((x) => x.trim()).filter(Boolean));
+if (DENY.has("Agent")) DENY.add("Task");  // older name of the same tool
 const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
 const OUT = path.resolve(arg("out", path.join(SIM_DIR, "runs", `session-${stamp}`)));
 const MODEL = arg("model", "opus");
@@ -69,7 +77,9 @@ const ALLOWED = new Set(["python3", "git", "make", "docker", "npm", "npx", "node
   "test", "touch", "chmod", "sort", "diff", "printf", "cd", "pwd", "true", "awk", "xargs", "tr", "go",
   // /jflow-product-scaffold runs here too (it asks first): the toolchains it builds and checks with
   "flutter", "dart", "gofmt", "golangci-lint", "gotestsum", "govulncheck", "openssl", "which", "cut",
-  "base64", "tar", "tee", "uniq", "basename", "dirname", "date"]);
+  "base64", "tar", "tee", "uniq", "basename", "dirname", "date",
+  // shell keywords: a `for … do … done` splits into these on `;`
+  "for", "do", "done", "while", "if", "then", "else", "elif", "fi"]);
 
 const LOG = fs.createWriteStream(path.join(OUT, "log.jsonl"));
 const t0 = Date.now();
@@ -129,7 +139,14 @@ function startSim() {
   return { ask, cost: () => cost, close: () => box.close() };
 }
 
-const inside = (p) => path.resolve(WS, p).startsWith(WS + path.sep) || path.resolve(WS, p) === WS;
+let WORKDIR = null;
+try {
+  WORKDIR = execSync("python3 .claude/scripts/jflow.py workdir", { cwd: WS, env: ENV, encoding: "utf-8" }).trim() || null;
+} catch { /* no jiku flow in the workspace yet */ }
+const under = (dir, p) => !!dir && (path.resolve(WS, p) === dir || path.resolve(WS, p).startsWith(dir + path.sep));
+const inside = (p) => under(WS, p) || under(WORKDIR, p);
+const MAX_IDLE = Number(arg("max-idle", "3"));
+let idleTurns = 0;
 function bashAllowed(cmd) {
   const parts = cmd.split(/&&|\|\||;|\|/).map((s) => s.trim()).filter(Boolean);
   for (const p of parts) {
@@ -147,7 +164,7 @@ const q = query({
   prompt: box.gen,
   options: {
     cwd: WS, settingSources: ["project"], permissionMode: "default", persistSession: false,
-    model: MODEL, maxBudgetUsd: BUDGET, env: ENV,
+    model: MODEL, maxBudgetUsd: BUDGET, env: ENV, disallowedTools: [...DENY],
     canUseTool: async (toolName, input) => {
       if (toolName === "AskUserQuestion") {
         metrics.askCalls++;
@@ -171,7 +188,7 @@ ${JSON.stringify(qs, null, 2)}`);
       }
       if (["Write", "Edit", "NotebookEdit"].includes(toolName) && !inside(input.file_path ?? "")) {
         metrics.denied.push({ toolName, input });
-        return { behavior: "deny", message: "The simulator only allows writing inside the workspace." };
+        return { behavior: "deny", message: "The simulator only allows writing inside the workspace and its jiku flow working folder." };
       }
       if (toolName === "Bash") {
         const why = bashAllowed(input.command ?? "");
@@ -201,6 +218,8 @@ Formato: {"respuesta":"...","fuente":"guion|no previsto|confirmación|aviso","pr
 ${lastText}`);
     if (r.pregunta_por_texto) metrics.textQuestions++;
     if (r.fuente === "no previsto") metrics.unplanned.push({ question: lastText.slice(0, 300), answer: r.respuesta });
+    idleTurns = (m.num_turns ?? 0) <= 1 && r.fuente === "aviso" ? idleTurns + 1 : 0;
+    if (idleTurns >= MAX_IDLE) { log("end", { text: "the agent has nothing left to do" }); result = "idle"; box.close(); continue; }
     if (r.fuente === "aviso") {
       if (++noticeTurns > MAX_NOTICE_TURNS) { log("error", { text: "notice-turn cap reached" }); result = "max_notice_turns"; box.close(); continue; }
       await new Promise((ok) => setTimeout(ok, NOTICE_WAIT_S * 1000));

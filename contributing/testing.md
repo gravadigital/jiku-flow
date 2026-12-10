@@ -67,7 +67,8 @@ as a person would in Claude Code:
   does not cover it answers with the recommended option and records as *unplanned*. When the agent ends
   its turn with a plain message, the simulated user answers that too; progress notices are answered
   "Seguí." after a wait (`--notice-wait`, default 120 s), as a person waiting for a build would.
-- Permissions are bounded: writes only inside the workspace, Bash only with the programs in `ALLOWED`
+- Permissions are bounded: writes only inside the workspace and its jiku flow working folder
+  (`jflow.py workdir`), `--deny-tools` removes tools from the session, Bash only with the programs in `ALLOWED`
   (extend it if a skill legitimately needs another one: a denied command shows up in `run.json`).
 - `--done "CMD"` is a shell command run in the workspace after every agent turn; when it exits 0 the
   run ends. `contributing/sim/done.py` has the usual ones: `plan`, `ready ID`, `branch PATTERN`,
@@ -162,6 +163,19 @@ Between steps, do what a person would: merge the pushed branch into `dev` of the
 it), and put the requirement in the state the next skill expects (`jflow.py jiku state ID VALUE`).
 `/jflow-build` asks nothing, so it needs no simulated user: run it headless in the workspace
 (`claude -p "/jflow-build ID" --permission-mode acceptEdits --allowedTools …`).
+
+`/jflow-batch-fix` up to its batch branch, against the fake Jiku with incidencias of Turnero
+(`turnero/fake-jiku-incidencias.json`), with `Agent` removed so it stops before delegating — the choice
+from the list, the triage, the round of decisions and `base set`. On the built-definition workspace
+there is no code, so the fixes cannot run: try the delegation (Step 4) on a product built by an earlier
+chain of runs.
+
+```bash
+node contributing/sim/session.mjs --ws $W --prompt "/jflow-batch-fix" \
+  --persona $S/turnero/persona-batch-fix.md --fake-jiku $S/turnero/fake-jiku-incidencias.json \
+  --deny-tools Agent,SendMessage --budget 15 \
+  --done "git branch --list 'fixes/*' | grep -q . && python3 .claude/scripts/jflow.py base | grep -q 'new branches: fixes/'"
+```
 
 The other personas:
 
