@@ -23,5 +23,6 @@ Step-by-step guides for using jiku flow on a product. For exact formats and comm
 | A feature or improvement (or a part of the plan) | `/jflow-spec {id}` → approve in Jiku → `/jflow-build {id}` → review and merge the MR |
 | Change something already specified or built | `/jflow-spec {id} {what changes}` → `/jflow-build {id}` |
 | A bug or a small change | `/jflow-fix {id} {what}` → review and merge the MR |
+| Several open incidencias at once | `/jflow-batch-fix` → pick them, answer the decisions once → review the `fixes/` branch and merge it into `dev` |
 | Ship what is in `dev` | `/jflow-release` |
 | Where are we? | `/jflow-status` |

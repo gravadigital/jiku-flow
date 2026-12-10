@@ -87,6 +87,7 @@ You review and merge the MR/PR each skill leaves ready.
 | `/jflow-spec {id} [text]` | Interactive | Specifies a Jiku requirement with you, challenging it against the definition and the other open requirements; writes only to Jiku |
 | `/jflow-build {id}` | Autonomous | Implements a specified requirement in its own branch; done only when `jflow-verifier-agent` approves |
 | `/jflow-fix {id} {what}` | Autonomous | A bug fix or a small change that touches nothing documented, as a task of the requirement |
+| `/jflow-batch-fix [ids]` | One round of questions, then autonomous | Several open incidencias in one run: you pick them and decide up front; each one goes through `/jflow-fix` or `/jflow-spec` + `/jflow-build` in a subagent, verified, on a local `fixes/` batch branch |
 | `/jflow-status` | Read-only | The product's stage and every open requirement by its next action, crossing Jiku with git |
 | `/jflow-release` | One confirmation | Regression, CHANGELOG, merge `dev` into `main`, tag, and a note in Jiku |
 | `/jflow-framework-update` | Interactive | Updates jiku flow in the repository, with a backup and migrations |

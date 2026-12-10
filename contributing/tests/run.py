@@ -409,6 +409,23 @@ def scripts_similar_open():
     check([r["id"] for r, _ in near] == [667], f"similar: {near}")
 
 
+@test
+def scripts_jiku_list_table():
+    """`jiku list --type incidencia --detail`: only that type, newest first, a one-line summary."""
+    from jflowlib.jiku import list_table
+    rows = [{"id": 7, "title": "A | b", "type": "incidencia", "state": "analisis", "priority": "alta",
+             "createdAt": "2026-11-02T10:00:00Z",
+             "description": "Origen: #3\n\n**El botón** no guarda. Pasa siempre; ver [log](https://x.io/1)."},
+            {"id": 9, "title": "Feature", "type": "funcionalidad", "state": "analisis"},
+            {"id": 12, "title": "Otra", "type": "incidencia", "state": "en_cola", "description": ""}]
+    head, out = list_table(rows, "incidencia", detail=True)
+    check(head[2] == "Summary" and [r[0] for r in out] == [12, 7], f"rows: {out}")
+    check(out[1][1] == "A / b" and out[1][2] == "El botón no guarda." and out[1][4] == "2026-11-02",
+          f"detail row: {out[1]}")
+    check(out[0][2] == "—" and out[0][3] == "—", f"empty row: {out[0]}")
+    check(len(list_table(rows)[1]) == 3, "without a type every row stays")
+
+
 COMPOSE = """services:
   db:
     image: postgres:16

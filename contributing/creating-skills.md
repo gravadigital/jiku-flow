@@ -76,6 +76,7 @@ that pick libraries or tools).
 |---|---|
 | Interactive (`jflow-product-discover`, `jflow-spec`, `jflow-release`) | The user decides every choice that is theirs; what a default or a standard settles is decided and shown, marked `(proposed)`; what is written is confirmed with `AskUserQuestion` |
 | Autonomous (`jflow-product-scaffold`, `jflow-product-brownfield`, `jflow-build`, `jflow-fix`) | Only the git and state checks at the start may ask; after that, never ask about the process, and ask a gap only when it needs a choice between real alternatives. They end with `jflow-verifier-agent` and are done only on APPROVED, and leave the machine as they found it (`jflow.py run-start` / `run-end`) |
+| Orchestrator (`jflow-batch-fix`) | Asks everything up front in one round, then delegates each requirement to the real skill in a subagent with a brief (`references/`) that changes only what a batch needs; never implements itself; one writer at a time, each on its own branch stacked on the batch base |
 | Read-only (`jflow-status`) | Never writes, in the repository or in Jiku |
 
 Every skill that works on a requirement checks git (`jflow.py git-check`) and the requirement's Jiku

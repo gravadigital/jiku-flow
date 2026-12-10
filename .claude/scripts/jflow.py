@@ -730,8 +730,7 @@ def c_jiku(a, repo):
         print(f"requirement #{rid}" if rid else "")
     elif a.op == "list":
         rows = J.list_requirements(repo, a.value or a.id)  # `jiku list {states}`: the states land in `id`
-        print(render_table(["ID", "Title", "Type", "State"],
-                           [[r["id"], r["title"], r.get("type") or "—", r.get("state")] for r in rows or []]))
+        print(render_table(*J.list_table(rows, a.type, a.detail)))
     return 0
 
 
@@ -928,6 +927,7 @@ def main(argv=None):
     s.add_argument("--type")
     s.add_argument("--state")
     s.add_argument("--visibility", choices=("internal", "public"), default="internal")
+    s.add_argument("--detail", action="store_true", help="list: also priority, creation date and a summary")
 
     s = cmd("branches", c_branches, "ensures main and dev and leaves the copy on dev (with --push: everything committed and pushed)")
     s.add_argument("--push", action="store_true")

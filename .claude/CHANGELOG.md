@@ -7,6 +7,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`/jflow-batch-fix`**: resolves several open incidencias in one run. The user picks them from a list,
+  every decision is asked in one round up front, and each one runs through `/jflow-fix` or `/jflow-spec`
+  + `/jflow-build` in a subagent, on its own branch stacked on a `fixes/{date}-{slug}` batch branch
+  (`jflow.py base set`), verified by the skill's verifier loop and merged into the batch only when
+  approved. Nothing is pushed; the batch is merged into `dev` locally when the user says so.
+- **`jflow.py jiku list --type TYPE --detail`**: keeps one type of requirement and adds the priority,
+  the creation date and a one-line summary of the description.
+
 ## [1.1.3] - 2026-12-04
 
 ### Fixed

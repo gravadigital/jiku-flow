@@ -1,6 +1,6 @@
 # Skills and subagent
 
-jiku flow is nine skills and one subagent, installed in `.claude/`. Each skill is a `SKILL.md` in
+jiku flow is ten skills and one subagent, installed in `.claude/`. Each skill is a `SKILL.md` in
 `.claude/skills/{name}/`; the subagent is `.claude/agents/jflow-verifier-agent.md`. For when to use
 each one, see the [guides](../guides/README.md); this page is what each one does, asks, reads and
 writes.
@@ -13,6 +13,7 @@ writes.
 | [`/jflow-spec`](#jflow-spec) | `{id} [text]` | Interactive | Nothing | Scope, proposal, criteria, the ready line; Desarrollo when reopening; what the user leaves out, as an incidencia or a comment |
 | [`/jflow-build`](#jflow-build) | `{id}` | Autonomous, after the start checks and one round for large gaps | Code, tests, definition, contracts, guides; branch `feat/{id}-{slug}` | Desarrollo; answers to large gaps in the specification; decided criteria; closing comment; what needs the user, one incidencia per subject |
 | [`/jflow-fix`](#jflow-fix) | `{id} {what}` | Autonomous | Code and tests; branch `fix/{id}-{slug}` | A task; Desarrollo; closing comment; what needs the user, one incidencia per subject |
+| [`/jflow-batch-fix`](#jflow-batch-fix) | `[ids] [slug]` | One round of questions, then autonomous | Through each skill: branches `fix/…` / `feat/…` merged into `fixes/{date}-{slug}`; `dev` when the user says so | What each skill writes |
 | [`/jflow-status`](#jflow-status) | — | Read-only | Nothing | Nothing |
 | [`/jflow-release`](#jflow-release) | — | One confirmation | `CHANGELOG.md` on `dev`; merge to `main`, tag | A comment on every released requirement; an incidencia if the regression fails |
 | [`/jflow-framework-update`](#jflow-framework-update) | — | Asks only about local changes | `.claude/` updated, verified and committed (not pushed) | Nothing |
@@ -257,6 +258,29 @@ A bug, or a small change that touches nothing documented, as a task of an existi
 - `run-start` at the start; `run-end` before finishing or when it stops.
 - Proves with `make check`, `evidence {id} --ids`, `def-check` and the end-to-end tests of the entries it
   touches; verifies; pushes; writes `mr-{id}-{slug}.md` and the Jiku comment.
+
+## `/jflow-batch-fix`
+
+Several open incidencias in one run, without running each skill by hand. The main agent orchestrates;
+each incidencia runs through the real skill in a subagent.
+
+- Lists the open incidencias (`jiku list … --type incidencia --detail`) in the chat; the user writes
+  which ones. Only type `incidencia`: anything else goes through `/jflow-spec` + `/jflow-build` on its own.
+- Triages each one: **fix** (`/jflow-fix`), **spec+build** (`/jflow-spec` then `/jflow-build`), **spec
+  only**, **close** (already covered), **postpone**. Every product decision is asked in one round up
+  front, with «Leave it as a separate incidencia and continue»; after that it asks only what a subagent
+  stopped on.
+- Creates `fixes/{date}-{slug}` from `dev` and records it with `base set`: each skill cuts its own
+  `fix/{id}-…` / `feat/{id}-…` from it, so evidence, `spec diff`, the MR text and the verifier see only
+  that incidencia. One writer at a time; a specification without implementation may run alongside.
+- Each subagent follows its skill with a short brief (`references/` of the skill): the user's decisions
+  are the user's words, a new decision stops it, nothing is pushed. The skill's verifier loop applies;
+  a subagent that cannot launch the verifier hands the request back and the orchestrator launches a new
+  one each round.
+- After APPROVED, merges the incidencia's branch into the batch (`--no-ff`). At the end: a report in the
+  working folder, the leftovers each incidencia leaves open (recorded, done now or dropped with a
+  comment), what can move to Resuelto, and — when the user says so — the batch merged into `dev`
+  locally and `base clear`. It never pushes; it gives the commands.
 
 ## `/jflow-status`
 

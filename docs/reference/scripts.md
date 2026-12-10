@@ -151,7 +151,7 @@ working folder. See [Jiku spec](../../.claude/specs/jiku.md).
 | `jiku comment ID (--file F \| TEXT)` | An internal comment |
 | `jiku task ID --title T [--description D]` | A task under the requirement (area development, active, the person of the token as responsible) |
 | `jiku new --title T [--description D] [--type T] [--state S] [--visibility internal\|public]` | A new requirement in the project. Defaults: type `funcionalidad`, state `analisis`, visibility `internal` |
-| `jiku list` | The requirements of the project |
+| `jiku list [STATES] [--type TYPE] [--detail]` | The requirements of the project, newest first; `--type` keeps one type (`incidencia`); `--detail` adds the priority, the creation date and a one-line summary of the description |
 
 **Dry-run.** `writes: false` in `_jflow/project.yaml`, or `JFLOW_JIKU_DRY_RUN=1` for one run: writes
 are printed, not sent. Reads always go to Jiku.
