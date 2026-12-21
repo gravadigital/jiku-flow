@@ -7,6 +7,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **`/jflow-build` and `/jflow-fix` no longer stop the work to ask.** A decision that comes up mid-run
+  (while building, or in a verifier's findings) is asked only after the work that does not depend on it
+  is running in background subagents — the other findings, the other pieces —, so a question left
+  unanswered for hours (a run left overnight) holds only the point that needs the answer.
+
 ### Fixed
 
 - **`jflow.py visual-pairs` with an HTML reference** (a prototype screen, which the specification

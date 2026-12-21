@@ -140,7 +140,8 @@ contracts, security, observability, monitoring, Make, git, guides.
    category 3, with options and your recommendation, all you know of at once. **Every question also
    offers «Leave it as a separate incidencia and continue»** (Step 3). Never ask about the process
    (whether to go on, to verify again, to fix a finding, to record what you saw), nor what category 1
-   settles
+   settles. **A question never holds work that does not depend on its answer**: a gap found after
+   Step 3 is asked only once that work is running (Step 3, «A large gap found later»)
 4. **Research before choosing** - A new dependency, an upgrade, or an unfamiliar API: check the
    official documentation now (WebSearch/WebFetch). Record stack choices in the service's `AGENTS.md`;
    a choice with a real alternative the product cares about is a new technical decision, which needs
@@ -379,8 +380,16 @@ Write each answer to the specification in Jiku before building it: `jflow.py spe
 to the draft where it belongs — a decision (`new`, its reason from the user's words, in the
 product language), a criterion with its ID, or a row of «Decided difference» («Diferencia decidida»)
 of the visual reference — then `spec check {id} --source
-draft` and `spec push {id}`, and `jiku fetch {id}` to read it back. A large gap found later, while
-building or after the verifier, is asked and written the same way, and the work goes on.
+draft` and `spec push {id}`, and `jiku fetch {id}` to read it back.
+
+**A large gap found later** — while building, or in a verifier's findings — is asked and written the
+same way, but it never stops the rest of the work: the user may take hours to answer (a run left
+overnight), and `AskUserQuestion` waits for them. Before asking, start everything that does not
+depend on the answer — the other findings, the other pieces of the plan, the tests — in subagents in
+the background (`run_in_background`), each with its brief; then ask, every gap you know of in the
+same round. Only what depends on the answer waits for it. When the user answers, write it to the
+specification, build it, and collect the subagents' reports before going on (Step 3: never end the
+turn with one running). If nothing else is left to do, just ask.
 
 Offer to stop (and stop, when chosen) only when the answer would make the requirement much larger: a
 new entity, service or integration, a migration of stored data, a change of another requirement's
@@ -513,7 +522,9 @@ Fixed on the way: {path of corrected-{id}.md} — check each fix and that its ki
   the Jiku ids or the docs of Step 7) needs a new round.
 - **REJECTED** → fix every finding, prove it again, and launch a new verifier, passing it the
   previous findings ("Findings of the previous round: …") so it confirms each one is fixed before
-  looking for new ones. A **new** verifier every round — a new `Agent` call, never `SendMessage` to the previous one, whose
+  looking for new ones. A finding that needs the user (Rule 2, category 3) is asked as «A large gap
+  found later» (Step 3) says: the fixes of the other findings start first, and run while the user
+  answers. A **new** verifier every round — a new `Agent` call, never `SendMessage` to the previous one, whose
   context is no longer clean —, run in the foreground: wait for its verdict before you go on. Pass it
   the previous findings and the commit it verified («Previous round at {commit}: …»). New findings in a later round are normal. Fix the cause, not the instance:
   when a finding names one place of a kind (a missing case, a list that misses an item), find every
