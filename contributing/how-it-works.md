@@ -30,6 +30,7 @@ the context on every run), and makes the deterministic half testable without a m
 | `jiku.py` | Jiku through its CLI (`jiku`), with a dry-run mode |
 | `evidence.py` | Coverage by ID and evidence from JUnit reports |
 | `visual.py` | Screens of a design package paired with screenshots |
+| `render.py` | An HTML reference rendered to a full-page PNG with a headless Chromium (DevTools pipe, no dependencies) |
 | `conformance.py` | Mechanical checks of a repository against the adoption minimum and the defaults |
 | `workflow.py` | Git checks, the base branch (`base`), branches, MR text, release, changelog, project setup, status |
 | `run.py` | What a run leaves running: the container snapshot of `run-start` and the cleanup of `run-end` |

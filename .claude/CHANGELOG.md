@@ -7,6 +7,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`jflow.py visual-pairs` with an HTML reference** (a prototype screen, which the specification
+  allows) no longer crashes with `UnidentifiedImageError`: it renders the page, whole, at the
+  screenshot's width, with a headless Chromium (`JFLOW_CHROME`, the one Playwright installed, or
+  Chrome/Chromium on the PATH) into `reports/screenshots/{id}/references/`, and renders it again only
+  when the package changes. Products no longer need an end-to-end harness of their own to capture the
+  references. A reference it cannot render, or a screenshot that is not an image, is a `MISSING`
+  line instead of a crash.
+
 ## [1.2.0] - 2026-12-10
 
 ### Added

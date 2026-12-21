@@ -572,6 +572,73 @@ def scripts_spec_review():
     check("Revocar el token (#12)" in text and "Intervalo (add)" in text, f"left out / parameters wrong:\n{text}")
 
 
+@test
+def scripts_visual_pairs_html():
+    """visual-pairs renders an HTML reference (or reuses an up-to-date render), and reports a reference
+    it cannot render or a file that is not an image instead of crashing."""
+    try:
+        from PIL import Image
+    except ImportError:
+        print("    (skipped: no PIL)")
+        return
+    import time
+    from types import SimpleNamespace
+    from jflowlib import render as R
+    from jflowlib import spec as S
+    from jflowlib import visual as V
+    sp = S.Spec(7, {"technicalSolution": "Resumen\n\n## Technical detail\n\n### Visual reference\n"
+                    "Package: `design`\n\n| Screen | Reference | Route | State |\n|---|---|---|---|\n"
+                    "| img | img.png | /a | x |\n| page | page.html | /b | x |\n| broken | img.png | /c | x |\n"})
+    with tempfile.TemporaryDirectory() as t:
+        root = Path(t)
+        design, shots = root / "design", root / "reports" / "screenshots" / "7"
+        design.mkdir()
+        shots.mkdir(parents=True)
+        Image.new("RGB", (400, 300), "red").save(design / "img.png")
+        (design / "page.html").write_text('<body style="margin:0"><div style="height:1500px;background:blue">'
+                                          'x</div></body>', encoding="utf-8")
+        for name in ("img", "page"):
+            Image.new("RGB", (800, 1200), "white").save(shots / f"{name}.png")
+        (shots / "broken.png").write_text("not an image", encoding="utf-8")
+        repo = SimpleNamespace(root=root)
+
+        def run(chrome):
+            old = os.environ.get("JFLOW_CHROME")
+            if chrome is None:
+                os.environ.pop("JFLOW_CHROME", None)
+            else:
+                os.environ["JFLOW_CHROME"] = chrome
+            try:
+                return {r[0]: r for r in V.pairs(repo, sp)}
+            finally:
+                os.environ.pop("JFLOW_CHROME", None)
+                if old is not None:
+                    os.environ["JFLOW_CHROME"] = old
+
+        rows = run(str(root / "no-chrome"))
+        check(not rows["img"][5] and rows["img"][3].is_file(), f"image pair failed: {rows['img']}")
+        check("no Chromium" in rows["page"][5], f"missing browser not reported: {rows['page']}")
+        check("not an image" in rows["broken"][5], f"bad screenshot not reported: {rows['broken']}")
+
+        render = shots / "references" / "page.png"
+        render.parent.mkdir()
+        Image.new("RGB", (800, 900), "green").save(render)
+        rows = run(str(root / "no-chrome"))
+        check(not rows["page"][5], f"an up-to-date render was not reused: {rows['page']}")
+        os.utime(design / "page.html", (time.time() + 5, time.time() + 5))
+        rows = run(str(root / "no-chrome"))
+        check("no Chromium" in rows["page"][5], "a render older than the package was reused")
+
+        if R.find_chrome() is None:
+            print("    (no Chromium here: the real render is not tried)")
+            return
+        rows = run(None)
+        check(not rows["page"][5], f"the HTML reference was not rendered: {rows['page']}")
+        with Image.open(render) as im:
+            check(im.size == (800, 1500), f"render is not the whole page at the screenshot's width: {im.size}")
+            check(im.getpixel((10, 1400))[2] > 200, "render does not show the page")
+
+
 # ---------- install and update ----------
 
 def remote(tmp, version, change=None):

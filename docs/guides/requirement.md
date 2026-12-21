@@ -110,7 +110,8 @@ brings the product up with `make up` and runs what closes the requirement:
 **When the requirement comes with a design** (a package of screens, a prototype), the specification
 carries it as a **visual reference**: each design screen with the route and state it corresponds to,
 and a closed list of what may differ, each with its decision. Everything else must look the same.
-`jflow.py visual-pairs {id}` puts each capture next to its reference, whole and by zones; Claude fixes
+`jflow.py visual-pairs {id}` puts each capture next to its reference, whole and by zones (an HTML
+prototype is rendered with a headless Chromium first); Claude fixes
 until no undecided difference remains, and the verifier goes through the same pairs.
 
 ### What it decides, fixes or asks

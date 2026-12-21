@@ -131,7 +131,8 @@ as the reference does — colors, sizes, shapes, spacing, components, hierarchy,
 data). A local criterion carries it, in the product language: «{id}-AC-NN: Cada pantalla de la
 referencia visual se ve como su referencia, salvo las diferencias decididas». Screenshots are named
 after the `Screen` (`{screen}.png` or `{screen}-{size}.png`), and `jflow.py visual-pairs {id}` puts each
-reference next to its screenshot, in `reports/screenshots/{id}/pairs/`. The package lives in the repository at the path given (versioned, or in a
+reference next to its screenshot, in `reports/screenshots/{id}/pairs/`; an HTML reference is rendered by it
+(headless Chromium, whole page, at the screenshot's width), so no harness of the repo has to capture it. The package lives in the repository at the path given (versioned, or in a
 git-ignored folder, as the team prefers) so the implementation and the verifier can read it.
 
 ### Acceptance criteria

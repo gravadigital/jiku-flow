@@ -564,7 +564,8 @@ def c_visual_pairs(a, repo):
             print(f"MISSING {screen}: {problem}")
         else:
             z = f" + {zones} zones ({pair.stem}-z1..{zones}.png)" if zones > 1 else ""
-            print(f"ok      {screen}: {pair.relative_to(repo.root)}{z}  (reference {ref.name}, screenshot {cap.name})")
+            how = ", rendered" if ref.suffix.lower() in V.HTML else ""
+            print(f"ok      {screen}: {pair.relative_to(repo.root)}{z}  (reference {ref.name}{how}, screenshot {cap.name})")
     bad = sum(1 for r in rows if r[5])
     print(f"{len(rows) - bad}/{len(rows)} pairs")
     print("\nDecided differences (the only thing that may look different):")
