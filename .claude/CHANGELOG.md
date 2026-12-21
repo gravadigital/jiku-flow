@@ -14,6 +14,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   is running in background subagents — the other findings, the other pieces —, so a question left
   unanswered for hours (a run left overnight) holds only the point that needs the answer.
 
+### Added
+
+- **`jflow.py e2e-matrix {id}`**: crosses each criterion of a requirement with the entries of
+  `testing.md` the branch touches and the actors of its row (a failure condition, or a row with no
+  actor, takes every touched entry), and finds the end-to-end test of each cell. End-to-end tests now
+  name the actor they enter as besides the criterion (`[HOR-22][U-01] …`); a cell that does not apply
+  is listed with why in `e2e-{id}.md` of the working folder. `/jflow-build` completes the matrix
+  before the verifier, and the verifier works from the same list every round, so a missing admin or
+  refusal case is seen in the first round instead of the second. Tests written before get the actor
+  tag when a requirement touches them.
+
 ### Fixed
 
 - **`jflow.py visual-pairs` with an HTML reference** (a prototype screen, which the specification

@@ -162,6 +162,11 @@ Rules:
   criterion. Unchanged IDs enter only if the requirement can break them.
 - Every criterion has at least one test whose name contains the ID in brackets: `[CAN-E4] …`.
   `jflow.py coverage` checks it.
+- An end-to-end test also names the actor it enters as: `[CAN-04][U-02] …`. `jflow.py e2e-matrix
+  {id}` crosses each criterion with the entries the branch touches and the actors of its row (a
+  failure condition, or a row with no actor: every touched entry), and finds the test of each cell; a
+  cell that does not apply is listed, with why, in `e2e-{id}.md` of the working folder. Tests written
+  before this rule get the actor tag when a requirement touches them.
 - A criterion that maps to nothing in the definition means the definition is missing something: add
   the row instead of a local criterion.
 

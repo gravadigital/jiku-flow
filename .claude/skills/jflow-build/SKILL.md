@@ -158,7 +158,7 @@ contracts, security, observability, monitoring, Make, git, guides.
    computed by `jflow.py evidence`, `def-check` clean, and the verifier's APPROVED. Never weaken a test
    to pass
 8. **Deterministic work through `jflow.py`** - `git-check`, `jiku fetch`, `spec order`, `spec check`, `spec diff`, `spec amend`,
-   `branch`, `jiku state`, `load`, `def-index`, `def-testing`, `def-check`, `coverage`, `evidence`, `mr-text`,
+   `branch`, `jiku state`, `load`, `def-index`, `def-testing`, `def-check`, `coverage`, `e2e-matrix`, `evidence`, `mr-text`,
    `jiku comment`, `out-of-scope`, `base`, `run-start`, `run-end`
 9. **To Jiku only what needs the user** - What you see outside the specification and is not on the
    way (Rule 2, category 4: it needs a choice, or holds a brake, or a fix on the way was rejected
@@ -456,6 +456,7 @@ python3 .claude/scripts/jflow.py def-check
 ```bash
 make check
 python3 .claude/scripts/jflow.py coverage {id}
+python3 .claude/scripts/jflow.py e2e-matrix {id}
 python3 .claude/scripts/jflow.py evidence {id}
 python3 .claude/scripts/jflow.py spec diff {id}
 python3 .claude/scripts/jflow.py def-check --requirement {id}
@@ -474,8 +475,21 @@ the slow ones that close the requirement, as [Engineering](.claude/specs/enginee
   against `make up` that enters as the actor does — the browser or the app, an HTTP client with a token
   of the role, a client of the broker authenticated as the actor —, never by calling the service's own
   code. It proves the criteria of each actor that uses that entry: the case that works, and the
-  refusal when the criterion is a permission or a failure the actor can cause. Tagged with the IDs it
-  proves. What you would try by hand is one of these tests.
+  refusal when the criterion is a permission or a failure the actor can cause. Its name carries the
+  IDs it proves and the actor it enters as (`[HOR-22][U-01] …`). What you would try by hand is one of
+  these tests. Then:
+
+  ```bash
+  python3 .claude/scripts/jflow.py e2e-matrix {id}
+  ```
+
+  It crosses each criterion with the entries the branch touches and the actors of its row (a failure
+  condition, or a row with no actor: every touched entry). Every `MISSING` cell gets its test, or —
+  only when that entry cannot reach it (a validation proven by the integration tests, a screen rule
+  the bus never sees) — a line in `$(jflow.py workdir)/e2e-{id}.md` saying why: `- {IDs, a list or a
+  glob} | {entry or *} | {U-NN, - or *} | {why}`. The verifier checks every reason. An older test of a
+  criterion you modify gets its actor tag (Rule 2, category 2: tests). Repeat until no cell is
+  `MISSING`.
 - `make up`, `make test-e2e`, with a screenshot of every screen the requirement touches at two sizes
   in `reports/screenshots/{id}/`; `make test-perf` if a criterion proves an NFR by load; `make down`.
 - **Visual reference** («Referencia visual», when the specification has one). Every screen of its
@@ -511,6 +525,7 @@ Requirement: #{id} — {title}
 Specification: the Jiku copy at {path printed by jiku fetch}
 Branch: {branch} (base: {base printed by `jflow.py base`})
 Fixed on the way: {path of corrected-{id}.md} — check each fix and that its kind is right (Rule 2 of /jflow-build)
+End-to-end cells that do not apply: {path of e2e-{id}.md, if any} — check each reason
 {if the user left points as separate incidencias: "Left out by the user (not pending): {#n: point; …}"}
 {if it is a reopening: "Reopening: verify only the difference `jflow.py spec diff {id}` lists, and that what was there still holds"}
 ```

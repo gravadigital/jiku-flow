@@ -230,7 +230,9 @@ Implements a specified requirement end to end: full freedom on how, none on what
    `testing.md`, and the guides.
 6. **Prove:** `make check`, `coverage`, `evidence`, `spec diff`, `def-check`; the end-to-end tests of
    every entry it touches against `make up`, with screenshots at two sizes; `make test-perf` when a
-   criterion proves an NFR by load; `visual-pairs` until no zone differs except the decided ones.
+   criterion proves an NFR by load; `e2e-matrix` until every criterion × entry × actor has its test
+   (named with the criterion and the actor, `[HOR-22][U-01]`) or a reason it does not apply;
+   `visual-pairs` until no zone differs except the decided ones.
 7. **Verify** until approved; stops after a finding survives three fixes or after eight rounds, and
    then does not push.
 8. **Close:** what needs the user to Jiku, `spec amend`, push, `mr-text`, the Jiku comment in
@@ -348,7 +350,9 @@ report); the branch and its base; anything extra to check; the previous round's 
    - **1a. End to end, per entry:** every entry the work touches has an end-to-end test that runs
      against `make up` and enters as the actor does, with the identities and replacements
      `testing.md` says, and nobody intervening. A test that calls the service's own code is an
-     integration test, not this one. `testing.md` is up to date.
+     integration test, not this one. `testing.md` is up to date. It works from `e2e-matrix` — every
+     criterion × touched entry × actor, with its test or the builder's reason —: a missing cell, a test
+     that does not enter as the actor its tag says, or a reason that does not hold is a finding.
    - **1b. Screenshots:** objective defects (cut text, overlaps, controls out of view, empty screens,
      unreadable contrast, wrong screen), not taste. A touched screen without a screenshot is a finding.
    - **1c. Visual reference:** `visual-pairs`, every pair and zone; every difference that is not a

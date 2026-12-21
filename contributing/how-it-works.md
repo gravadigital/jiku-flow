@@ -29,6 +29,7 @@ the context on every run), and makes the deterministic half testable without a m
 | `diff.py` | What is left to do: the specification against the branch's definition and tests, and the base's definition against the branch's |
 | `jiku.py` | Jiku through its CLI (`jiku`), with a dry-run mode |
 | `evidence.py` | Coverage by ID and evidence from JUnit reports |
+| `e2e.py` | The end-to-end matrix: criterion × touched entry × actor, and the test of each cell |
 | `visual.py` | Screens of a design package paired with screenshots |
 | `render.py` | An HTML reference rendered to a full-page PNG with a headless Chromium (DevTools pipe, no dependencies) |
 | `conformance.py` | Mechanical checks of a repository against the adoption minimum and the defaults |

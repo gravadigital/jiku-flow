@@ -639,6 +639,72 @@ def scripts_visual_pairs_html():
             check(im.getpixel((10, 1400))[2] > 200, "render does not show the page")
 
 
+@test
+def scripts_e2e_matrix():
+    """e2e-matrix crosses criteria with the touched entries and the actors of their rows, finds the test
+    that carries both tags, and takes the reasons of e2e-{id}.md (lists and globs)."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = git_repo(Path(t) / "p")
+        shutil.copytree(CLAUDE, ws / ".claude", ignore=shutil.ignore_patterns("__pycache__"))
+        (ws / ".gitignore").write_text(".claude/\n", encoding="utf-8")
+        prd = ws / "_jflow" / "prd"
+        (prd / "blocks").mkdir(parents=True)
+        (prd / "architecture").mkdir()
+        (prd / "blocks" / "HOR.md").write_text(
+            "---\nprefix: HOR\n---\n# Horas\n\n## Requirements\n\n| ID | Requirement | Actor | Origin |\n|---|---|---|---|\n"
+            "| HOR-01 | Edita su carga | U-01, U-02 | #5 |\n| HOR-02 | Tope diario | — | #5 |\n\n"
+            "## Failure conditions\n\n| ID | Condition | Result | Origin |\n|---|---|---|---|\n"
+            "| HOR-E1 | Edita la de otro | 403 | #5 |\n| HOR-E2 | Falta la fecha | 400 | #5 |\n", encoding="utf-8")
+        (prd / "architecture" / "services.md").write_text(
+            "# Services\n\n## Services\n\n| Service | Type | Exposes | Folder | Origin |\n|---|---|---|---|---|\n"
+            "| api | service | HTTP | services/api | initial |\n| web | frontend | — | services/web | initial |\n"
+            "| docs | service | HTTP | services/docs | initial |\n", encoding="utf-8")
+        (prd / "architecture" / "testing.md").write_text(
+            "# Testing\n\n## Entry points\n\n| Entry point | Type | Service | Actors | How it is tested | Test | Origin |\n"
+            "|---|---|---|---|---|---|---|\n"
+            "| Gestor | web | web | U-01, U-02 | browser | `services/web/e2e` | initial |\n"
+            "| api HTTP | HTTP | api | U-01, U-02, U-03 | token | `services/api/e2e/api.e2e.ts` | initial |\n"
+            "| Público | web | api | U-05 | anonymous | `services/api/e2e/public.e2e.ts` | initial |\n",
+            encoding="utf-8")
+        for f in ("services/web/e2e/edit.e2e.ts", "services/api/e2e/api.e2e.ts", "services/docs/x.ts"):
+            (ws / f).parent.mkdir(parents=True, exist_ok=True)
+            (ws / f).write_text("// base\n", encoding="utf-8")
+        commit(ws, "base")
+        sh("git branch -m dev && git switch -q -c feat/5-x", ws)
+        (ws / "services/web/e2e/edit.e2e.ts").write_text(
+            "test('[HOR-01][U-02] edits her load', () => {});\ntest('[HOR-E1] refused', () => {});\n", encoding="utf-8")
+        (ws / "services/api/e2e/api.e2e.ts").write_text(
+            "test('[HOR-01][U-01][U-02] edits over HTTP', () => {});\n", encoding="utf-8")
+        ids = "HOR-01,HOR-02,HOR-E1,HOR-E2,INV-01"
+        r = jflow(ws, "e2e-matrix", "5", "--ids", ids, ok=(1,))
+        out = r.stdout
+        check("Touched entries: Gestor, api HTTP" in out and "Público" not in out,
+              f"entries wrong (an entry with none of the actors counts, or docs was taken):\n{out}")
+        check(re.search(r"ok\s+HOR-01 · Gestor · U-02", out) and re.search(r"MISSING HOR-01 · Gestor · U-01", out),
+              f"actor cells wrong:\n{out}")
+        check(re.search(r"ok\s+HOR-01 · api HTTP · U-01", out) and "HOR-01 · api HTTP · U-03" not in out,
+              f"an actor of the entry but not of the row got a cell:\n{out}")
+        check(re.search(r"ok\s+HOR-E1 · Gestor:", out) and re.search(r"MISSING HOR-E1 · api HTTP", out),
+              f"failure cells wrong:\n{out}")
+        check(re.search(r"MISSING HOR-02 · Gestor", out), f"a row with no actor has no cells:\n{out}")
+        check("outside INV-01" in out, f"an ID outside the blocks was not reported:\n{out}")
+        workdir = Path(jflow(ws, "workdir").stdout.strip())
+        workdir.mkdir(parents=True, exist_ok=True)
+        (workdir / "e2e-5.md").write_text(
+            "- HOR-E* | api HTTP | * | the api refuses it before core, proven by its integration test\n"
+            "- HOR-02, HOR-E2 | Gestor | - | server rule, the screen only shows the message\n"
+            "- HOR-01 | Gestor | U-01 | an admin edits from the api only\n", encoding="utf-8")
+        r = jflow(ws, "e2e-matrix", "5", "--ids", ids, ok=(1,))
+        out = r.stdout
+        check(re.search(r"n/a\s+HOR-E1 · api HTTP: the api refuses", out) and re.search(r"n/a\s+HOR-E2 · Gestor", out)
+              and re.search(r"n/a\s+HOR-01 · Gestor · U-01", out), f"reasons not taken:\n{out}")
+        check(re.search(r"MISSING HOR-02 · api HTTP", out) , f"a cell was wrongly excused:\n{out}")
+        (workdir / "e2e-5.md").write_text((workdir / "e2e-5.md").read_text(encoding="utf-8")
+                                          + "- HOR-02 | api HTTP | - | proven by the integration test\n", encoding="utf-8")
+        r = jflow(ws, "e2e-matrix", "5", "--ids", ids)
+        check("MISSING" not in r.stdout and "10/10 cells" in r.stdout, f"complete matrix not accepted:\n{r.stdout}")
+
+
 # ---------- install and update ----------
 
 def remote(tmp, version, change=None):
