@@ -7,7 +7,7 @@ want to *use* jiku flow on a product, start with [`docs/`](../docs/).
 |---|---|
 | [How it works](how-it-works.md) | Before your first change: the pieces, the documents, the language layer, the installer, the design decisions |
 | [Creating skills](creating-skills.md) | Adding or editing a skill in `.claude/skills/` |
-| [Testing](testing.md) | Before opening a PR: the fast tests and the simulated sessions |
+| [Testing](testing.md) | Before committing: the fast tests and the simulated sessions |
 | [Migrations](migrations.md) | A change that needs installed products to move files or content |
 | [Releasing](releasing.md) | Publishing a version |
 
@@ -75,7 +75,8 @@ not.
 
 ## How a change flows
 
-1. **Branch** from `main`: `feat/…`, `fix/…`, `docs/…`.
+1. **Branch.** Work on `dev`: a small change is committed directly; a large one goes in `feat/…`,
+   `fix/…` or `docs/…` cut from `dev` and merged back. `main` only receives releases.
 2. **Change.** Skills: follow [Creating skills](creating-skills.md). Scripts: add the command to
    `jflow.py` and its logic to `jflowlib/`.
 3. **Run the fast tests**:
@@ -90,8 +91,9 @@ not.
 5. **Update the documentation**: [`docs/`](../docs/) if users see the change, `.claude/METHODOLOGY.md`
    if the summary changes, and an entry under `## [Unreleased]` in `.claude/CHANGELOG.md` (Added,
    Changed, Fixed, Removed).
-6. **Open a PR** against `main` with what changed, why, and how you tested it (test output, the
-   sessions you ran).
+6. **Say how you tested it**: the level of tests, their result, the sessions you ran, and any step of
+   this list you did not follow. Without write access to the repository, open a PR against `dev` with
+   that, what changed and why.
 
 ---
 

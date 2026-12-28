@@ -83,13 +83,15 @@ python3 contributing/tests/run.py
 ```
 
 All green. If skills changed since the last release, the simulated sessions in
-[`contributing/sim/`](sim/) should have been run on the PRs that changed them (see
+[`contributing/sim/`](sim/) should have been run on the changes that touched them (see
 [Testing](testing.md)).
 
 ### 6. Commit and tag
 
 ```bash
-git add -A && git commit -m "chore: release vX.Y.Z"
+git add -A && git commit -m "chore: release vX.Y.Z"      # on dev
+git push origin dev
+git checkout main && git merge --ff-only dev
 git tag -a vX.Y.Z -m "jiku flow X.Y.Z"
 git push --follow-tags
 ```
