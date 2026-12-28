@@ -364,6 +364,46 @@ def scripts_evidence_reports():
 
 
 @test
+def scripts_contract_inline_responses():
+    """def-check reads a response written on the line of its status code, or of its shared name."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        jflow(ws, "init-project", "--project-id", "1", "--instance", "dev", "--dry-run-jiku")
+        jflow(ws, "def-base")
+        api = ws / "_jflow" / "apis" / "api.openapi.yaml"
+        api.parent.mkdir(parents=True, exist_ok=True)
+        api.write_text(CONTRACT.format(origin="initial") + """\
+        '401': { $ref: '#/components/responses/Block' }
+        '402': { "$ref": "#/components/responses/Inline" }
+        '403':
+          $ref: '#/components/responses/Block'
+        '404': { description: no, x-failure: ACC-E1 }
+        '405': { description: no, x-failure: [ACC-E2, 'ACC-E3'] }
+        '406': { description: no, "x-failure": "9-AC-01" }
+        '409': { $ref: '#/components/responses/Missing' }
+        '410': { $ref: '#/components/responses/Bare' }
+        '500': { description: nothing }
+components:
+  responses:
+    Block:
+      description: no
+      x-failure: ACC-E1
+    Inline: { description: no, x-failure: ACC-E1 }
+    Bare: { description: no }
+""", encoding="utf-8")
+        out = jflow(ws, "def-check", ok=(0, 1)).stdout
+        a4 = [l for l in out.splitlines() if "[A4]" in l]
+        check(len(a4) == 3, f"expected 3 A4 observations (409, 500, Bare):\n{out}")
+        check("the 409 response points to components.responses.Missing, which does not exist" in out, out)
+        check("the 500 response has no x-failure" in out, out)
+        check("components.responses.Bare: it has no x-failure" in out, out)
+        got = probe(ws, "from jflowlib.definition import parse_contract as p; "
+                        "print(p('_jflow/apis/api.openapi.yaml')[-1]['failures'])")
+        for x in ("'ACC-E1'", "'ACC-E2'", "'ACC-E3'", "'9-AC-01'"):
+            check(x in got, f"{x} is not among the failures of the operation: {got}")
+
+
+@test
 def scripts_contract_refs_and_affects():
     """def-check follows $ref to shared responses and refuses x-error-NNN keys; spec check refuses an
     Affects that is a local criterion (S20); mr-text never overwrites a hand-written MR text."""

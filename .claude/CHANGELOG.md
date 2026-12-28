@@ -34,6 +34,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   when the package changes. Products no longer need an end-to-end harness of their own to capture the
   references. A reference it cannot render, or a screenshot that is not an image, is a `MISSING`
   line instead of a crash.
+- **`jflow.py def-check` reads a response written on one line** (`'401': { $ref: '#/components/responses/X' }`
+  or `'404': { description: …, x-failure: ACC-E1 }`), also in `components.responses`. It reported every one
+  of them as having no `x-failure` (`A4`), and did not see a `$ref` to a response that does not exist.
 
 ## [1.2.0] - 2026-12-10
 
