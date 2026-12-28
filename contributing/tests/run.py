@@ -364,6 +364,70 @@ def scripts_evidence_reports():
 
 
 @test
+def scripts_spec_already_built():
+    """spec check and push accept what the requirement itself already did (S4, S14), also when another one
+    changed the row later, and still refuse what is not its own; S13 sees the new value of its own `add`."""
+    with tempfile.TemporaryDirectory() as t:
+        ws = product(Path(t), "turnero")
+        jflow(ws, "init-project", "--project-id", "1", "--instance", "dev", "--dry-run-jiku")
+        jflow(ws, "def-base")
+        sh("git branch -m dev", ws)
+        prd = ws / "_jflow" / "prd"
+        params, inv = prd / "parameters.md", prd / "domain" / "invariants.md"
+        p0, i0 = params.read_text(encoding="utf-8").rstrip(), inv.read_text(encoding="utf-8") + "\n"
+
+        def last_row(text):
+            return [l for l in text.splitlines() if l.startswith("|")][-1]
+
+        def state(prows, irows, msg):
+            params.write_text(p0 + "\n" + "".join(f"| {n} | {v} | — | {o} |\n" for n, v, o in prows), encoding="utf-8")
+            width = len(last_row(i0).strip("|").split("|"))  # rows go in the invariants table, at its width
+            table = "".join("| " + " | ".join([i, x] + ["—"] * (width - 3) + [o]) + " |\n" for i, x, o in irows)
+            inv.write_text(i0.replace(last_row(i0) + "\n", last_row(i0) + "\n" + table, 1), encoding="utf-8")
+            commit(ws, msg)
+
+        def draft(prows, crit="| add | 792-AC-01 | x |"):
+            code = ("import sys; from jflowlib import spec as S; sp = S.Spec(792, {'scope': '## Includes\\n\\n- a', "
+                    "'technicalSolution': 'x\\n\\n## Parameters\\n\\n| Change | Parameter | Value | Variable |\\n"
+                    "|---|---|---|---|\\n' + sys.argv[1], 'acceptanceCriteria': '| Change | ID | Criterion |\\n"
+                    "|---|---|---|\\n' + sys.argv[2]}); "
+                    "S.draft_path(repo, 792).write_text(S.render_draft(sp, repo.language), encoding='utf-8')")
+            probe(ws, code, "\n".join(f"| {c} | {n} | {v} | — |" for c, n, v in prows), crit)
+
+        def obs(prows, crit="| add | 792-AC-01 | x |"):
+            draft(prows, crit)
+            return jflow(ws, "spec", "check", "792", "--source", "draft", "--offline", ok=(0, 1)).stdout
+
+        old, other = ("old cap", "5 MB", "initial"), ("their cap", "7 MB", "#813")
+        rule = ("INV-90", "Files over 10 MB are refused", "initial")
+        state([old], [rule, ("INV-93", "to remove", "initial")], "base")
+        out = obs([("add", "Upload cap", "10 MB")])
+        check("No observations" in out, f"a new parameter is refused:\n{out}")
+        state([("upload cap", "10 MB", "#792"), other], [rule, ("INV-91", "mine", "#792"), ("INV-92", "theirs", "#813")],
+              "feat: cap (#792)")
+        out = obs([("add", "Upload cap", "10 MB"), ("remove", "Old cap", "5 MB")],
+                  "| add | INV-91 | mine |\n| remove | INV-93 | to remove |")
+        check("No observations" in out, f"what #792 already did is refused:\n{out}")
+        fake = Path(t) / "bin"  # no Jiku here: the dry-run write is what shows that push went past the checks
+        fake.mkdir()
+        (fake / "jiku").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        (fake / "jiku").chmod(0o755)
+        r = sh([sys.executable, ".claude/scripts/jflow.py", "spec", "push", "792", "--offline"], ws,
+               {"TMPDIR": str(ws.parent / f"tmp-{ws.name}"),
+                "PATH": f"{fake}{os.pathsep}{os.environ['PATH']}"}, ok=None)
+        check("requirements.792.edit" in r.stdout + r.stderr, f"spec push refuses what #792 already did:\n{r.stdout}")
+        out = obs([("add", "Their cap", "7 MB"), ("remove", "Never was", "1")], "| add | INV-92 | theirs |")
+        check(out.count("[S14]") == 2 and out.count("[S4]") == 1, f"what is not #792's is accepted:\n{out}")
+        out = obs([("add", "Upload cap", "20 MB")])
+        check("[S13]" in out and "INV-90" in out, f"the old value in INV-90 is not seen:\n{out}")
+        state([("upload cap", "20 MB", "#813"), other], [("INV-91", "changed", "#813")], "feat: more (#813)")
+        out = obs([("add", "Upload cap", "10 MB")], "| add | INV-91 | mine |")
+        check("No observations" in out, f"what #813 changed later is refused to #792:\n{out}")
+        out = obs([], "| remove | INV-90 | x |")
+        check("[S4]" in out, f"a removal made by #813 is accepted as #792's:\n{out}")
+
+
+@test
 def scripts_contract_inline_responses():
     """def-check reads a response written on the line of its status code, or of its shared name."""
     with tempfile.TemporaryDirectory() as t:
